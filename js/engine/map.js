@@ -183,9 +183,11 @@ window.SG = window.SG || {}; SG.data = SG.data || {};
     var h = v.w * asp;
     v.cx = Math.max(0, Math.min(M.W, v.cx)); v.cy = Math.max(0, Math.min(M.H, v.cy));
     this.svg.setAttribute('viewBox', [v.cx - v.w / 2, v.cy - h / 2, v.w, h].join(' '));
-    var inv = v.w / r.width;
-    this.svg.style.setProperty('--inv', inv.toFixed(4));
-    this.svg.style.setProperty('--k', (1 / inv).toFixed(4));
+    var inv = v.w / r.width, PFm = SG.perf;
+    if (!(PFm && PFm.vars && PFm.vars(this, inv))) {   // 모바일이면 perf.js ⑤가 크기 지정을 맡는다(전체 재계산 방지). 아니면 원래대로 SVG 맨 위 변수로.
+      this.svg.style.setProperty('--inv', inv.toFixed(4));
+      this.svg.style.setProperty('--k', (1 / inv).toFixed(4));
+    }
     var lod = v.w < 1000 ? 3 : v.w < 1800 ? 2 : 1;
     this.svg.setAttribute('class', 'sgmap lod-' + lod + (this.cls ? ' ' + this.cls : ''));
   };

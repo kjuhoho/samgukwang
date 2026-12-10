@@ -6,7 +6,7 @@
  * T()는 반드시 파일을 읽을 때(함수 밖에서) 부른다. */
 (function () {
   var TR = SG.data.tr6 = SG.data.tr6 || { en: {}, ja: {} };
-  function T(k, e, j) { TR.en[k] = e; TR.ja[k] = j; return k; }
+  function T(k, e, j) { TR.en[k] = e; TR.ja[k] = j; var I = SG.i18n; if (I && I.dict && I.dict.en) { I.dict.en[k] = e; I.dict.ja[k] = j; } return k; } // 실행 중에 부르면 사전에도 바로 등록
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
   var P = SG.Sandbox.prototype, T_ = SG.TACT;
 

@@ -152,8 +152,8 @@
       n: [['만기친람', 'Hands-On Ruler', '万機親裁'], ['일만 가지 일', 'Ten Thousand Matters', '万事を捌く']],
       d: ['사건 {n}건 처리', 'Handle {n} events', '事件{n}件を処理'] },
     { id: 'free', cat: 'gov', icon: '🖋', goals: [5, 15], val: function (c) { return c.free; },
-      n: [['교지를 내리다', 'Royal Edicts', '教旨を下す'], ['붓끝의 군주', 'Sovereign of the Brush', '筆の君主']],
-      d: ['자유 교지 {n}번', 'Issue {n} free-form edicts', '自由教旨{n}回'] },
+      n: [['교지를 내리다', 'Royal Edicts', '王命を下す'], ['붓끝의 군주', 'Sovereign of the Brush', '筆の君主']],
+      d: ['자유 교지 {n}번', 'Issue {n} free-form edicts', '自由入力の王命{n}回'] },
     // ── 交 외교 ──
     { id: 'friend', cat: 'dip', icon: '🤝', goals: [85], tier: 'silver', val: function (c) { return c.f.relPk; },
       n: ['깊은 우호', 'Deep Friendship', '深い友好'], d: ['어느 나라와 관계 {n} 이상', 'Reach {n}+ relations with a state', 'ある国と関係{n}以上'] },
@@ -281,7 +281,7 @@
   F.shareText = function (rec) {
     var ids = rec.feats.map(function (id) { return IDX[id]; }).filter(Boolean).sort(function (a, b) { return b.w - a.w; }).slice(0, 4).map(F.name);
     var url = (window.SITE && SITE.URL) || 'https://kjuhoho.github.io/samgukwang/';
-    return '三國王 · ' + rec.king + ' · ' + rec.y0 + '→' + rec.y1 + ' · ' + F.sealName(rec.seal) + ' ' + rec.seal + '\n' +
+    return L3('三國王', '三國王', '三国王') + ' · ' + rec.king + ' · ' + rec.y0 + '→' + rec.y1 + ' · ' + F.sealName(rec.seal) + ' ' + rec.seal + '\n' +
       L3('치세 평가', 'Reign rating', '治世評価') + ' ' + rec.grade + ' ' + F.gradeOf(rec.score).n + ' · ' + rec.score + L3('점', ' pts', '点') + '\n' +
       '🏅 ' + L3('업적 ', 'Achievements: ', '実績 ') + rec.feats.length + (ids.length ? ' — ' + ids.join(' · ') : '') + '\n' + url;
   };

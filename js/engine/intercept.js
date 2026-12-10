@@ -3,7 +3,7 @@
 (function () {
   var P = SG.Sandbox.prototype, CASTLE = { capital: 1, city: 1, fortress: 1, port: 1, pass: 1 };
   var TR = SG.data.tr6 = SG.data.tr6 || { en: {}, ja: {} };
-  function T(k, e, j) { TR.en[k] = e; TR.ja[k] = j; return k; }
+  function T(k, e, j) { TR.en[k] = e; TR.ja[k] = j; var I = SG.i18n; if (I && I.dict && I.dict.en) { I.dict.en[k] = e; I.dict.ja[k] = j; } return k; } // 실행 중에 부르면 사전에도 바로 등록
   function short(pl) { return pl.name.replace(/\(.*?\)/g, '').trim(); }
   var M = {
     ttl: T('침투 요격', 'Interception en route', '道中の迎撃'),

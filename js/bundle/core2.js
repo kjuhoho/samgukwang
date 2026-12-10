@@ -732,9 +732,11 @@ window.SG = window.SG || {}; SG.data = SG.data || {};
     var h = v.w * asp;
     v.cx = Math.max(0, Math.min(M.W, v.cx)); v.cy = Math.max(0, Math.min(M.H, v.cy));
     this.svg.setAttribute('viewBox', [v.cx - v.w / 2, v.cy - h / 2, v.w, h].join(' '));
-    var inv = v.w / r.width;
-    this.svg.style.setProperty('--inv', inv.toFixed(4));
-    this.svg.style.setProperty('--k', (1 / inv).toFixed(4));
+    var inv = v.w / r.width, PFm = SG.perf;
+    if (!(PFm && PFm.vars && PFm.vars(this, inv))) {   // 모바일이면 perf.js ⑤가 크기 지정을 맡는다(전체 재계산 방지). 아니면 원래대로 SVG 맨 위 변수로.
+      this.svg.style.setProperty('--inv', inv.toFixed(4));
+      this.svg.style.setProperty('--k', (1 / inv).toFixed(4));
+    }
     var lod = v.w < 1000 ? 3 : v.w < 1800 ? 2 : 1;
     this.svg.setAttribute('class', 'sgmap lod-' + lod + (this.cls ? ' ' + this.cls : ''));
   };
@@ -954,12 +956,15 @@ window.SG = window.SG || {}; SG.data = SG.data || {};
       box.appendChild(e);
     });
   };
+  // 병종 분류 이름(내부 코드 대신 화면에 보여 줄 말)
+  var BASE_LBL = { inf_line: ['정규 보병', 'Line infantry', '正規歩兵'], inf_levy: ['징집 보병', 'Levy infantry', '徴発歩兵'], inf_elite: ['정예 보병', 'Elite infantry', '精鋭歩兵'], guard: ['친위', 'Guard', '親衛'], garrison: ['수비대', 'Garrison', '守備隊'], archer: ['궁병', 'Archers', '弓兵'], crossbow: ['노병', 'Crossbowmen', '弩兵'], scout: ['척후', 'Scouts', '斥候'], cav_light: ['경기병', 'Light cavalry', '軽騎兵'], cav_heavy: ['중기병', 'Heavy cavalry', '重騎兵'], siege: ['공성병기', 'Siege engines', '攻城兵器'], navy_war: ['전선', 'Warships', '戦船'], navy_transport: ['수송선', 'Transports', '輸送船'] };
+  function baseLabel(b) { var t = BASE_LBL[b]; return t ? (SG.L3 ? SG.L3(t[0], t[1], t[2]) : t[0]) : String(b).replace('_', ' '); }
   Game.prototype.renderArmy = function () {
     var list = $('#army .list'), a = this.state.army; list.innerHTML = '';
     var tot = 0;
     Object.keys(a).forEach(function (id) {
       var U = unitById(id); if (!U || !a[id]) return; tot += a[id];
-      var row = h('div', 'unit', '<div class="ico">' + U.hanja.charAt(0) + '</div><div><b>' + U.name + '</b><small>' + U.hanja + ' · ' + U.base.replace('_', ' ') + '</small></div><div class="n">' + a[id].toLocaleString() + '</div>');
+      var row = h('div', 'unit', '<div class="ico">' + U.hanja.charAt(0) + '</div><div><b>' + U.name + '</b><small>' + U.hanja + ' · ' + baseLabel(U.base) + '</small></div><div class="n">' + a[id].toLocaleString() + '</div>');
       row.title = U.desc || ''; list.appendChild(row);
     });
     $('#army h3').innerHTML = '<span>군제 · 병력</span><span>' + tot.toLocaleString() + '명 ▾</span>';
@@ -1086,7 +1091,7 @@ window.__sgL=12;
 (function () {
   var BASE = SG.BASE;
   var TR = SG.data.tr6 = SG.data.tr6 || { en: {}, ja: {} };
-  function T(k, e, j) { TR.en[k] = e; TR.ja[k] = j; if (SG.i18n && SG.i18n.dict) { SG.i18n.dict.en = SG.i18n.dict.en || {}; } return k; }
+  function T(k, e, j) { TR.en[k] = e; TR.ja[k] = j; var I = SG.i18n; if (I && I.dict && I.dict.en) { I.dict.en[k] = e; I.dict.ja[k] = j; } return k; } // 실행 중에 부르면 사전에도 바로 등록
   // 나라별 특기 병종(게임 추상화): 공격·방어 배율. 일반 병종보다 확실히 강하다.
   var SPEC = {
     baekje_gyebaek: { a: 1.22, d: 1.0 }, silla_hwarang: { a: 1.22, d: 0.95 }, silla_seodang: { a: 1.1, d: 1.08 }, goguryeo_gaemamusa: { a: 1.3, d: 1.2 },
@@ -4122,15 +4127,57 @@ window.SG = window.SG || {};
     none: function () { return { fx: { gold: -2 } }; }
   };
 
+  /* 일본어로 쓴 왕명(王命) 풀이: 위의 규칙들은 한국어 낱말로 되어 있어, 일본어 문장에서 같은 뜻의 낱말을 찾으면
+     그에 해당하는 한국어 낱말을 문장 뒤에 덧붙여 읽게 한다(일본어일 때만. 한국어·영어 동작에는 영향 없음). */
+  var JA_HINTS = [
+    [/降伏|投降|国を(差し出|明け渡)|服属/, '항복'], [/退位|譲位|王位を(譲|降り)|禅譲/, '퇴위'],
+    [/遷都|都を移|首都を移|王都を移/, '천도'], [/暗殺|刺客|毒殺|弑逆/, '암살'], [/離間|間者|スパイ|密偵|諜報工作|工作員/, '이간'],
+    [/婚姻|結婚|縁組|嫁|婿|王女/, '혼인'], [/法令|律令|法律|法を|制定|公布/, '법령'], [/配置|駐屯|集結|兵力を(移|集)/, '배치'],
+    [/戦争|攻撃|侵攻|征伐|出兵|遠征|攻め|攻略|占領|陥落|討伐|討て|討つ|奪/, '공격'],
+    [/沿岸襲撃|海岸襲撃|上陸|沿岸を襲/, '연안 습격'], [/城を(返|返還)|返還/, '반환'], [/朝貢|入朝|貢物|冊封/, '조공'],
+    [/和親|和解|講和|休戦|平和/, '화친'], [/同盟|連合|共同/, '동맹'],
+    [/(軍糧|穀物|食糧|兵糧|米).{0,4}(買|購入|調達|確保)/, '군량 구입'], [/灌漑|水利|用水|堤防|ため池|溜池/, '수리'],
+    [/牛耕|鋤|鉄製農具/, '우경'], [/穀倉|倉庫を(増|建)|蔵を(増|建)|官穀/, '곡창'], [/(穀物|食糧|兵糧).{0,4}(徴収|徴発|取り立て)|追加徴収/, '추가 징수'],
+    [/市場を(開|設|作)|商人を(保護|優遇)/, '시장을 열'], [/工房|手工業|職人を(集|育)|陶磁器|機織り/, '공방'], [/港|交易網|渡し場|交易路/, '항구'],
+    [/貿易|交易|商団|貿易船/, '무역'], [/援軍外交|遠い国/, '원군 외교'], [/人質/, '인질'], [/傭兵|異民族(雇|部隊)/, '용병'],
+    [/学校|太学|学問|教育|私塾|人材育成|博士/, '학교'], [/製鉄|鍛冶|鉄(生産|鉱)|武器を(改良|製作|作)/, '제철'],
+    [/宴会|宴|酒席|狩り|遊び|舞踏会/, '연회'], [/農業|農耕|種まき|農具|勧農|農事/, '농사'], [/救済|救恤|飢え|穀物を(配|施)|賑恤/, '진휼'],
+    [/戸口|人口調査|税制整備|戸籍/, '호구'], [/恩赦|大赦|囚人|赦免/, '사면'], [/粛清|反対派|貴族を(討|除|追|処罰)/, '숙청'],
+    [/懐柔|貴族.*(なだ|贈|下賜)|下賜/, '회유'], [/官制|官等|官職|官吏整備|行政/, '관제'], [/寺院|寺を|仏教|僧侶|塔を/, '사찰'],
+    [/宮殿|宮廷|王宮|東屋|宮を/, '궁궐'], [/祭祀|祭礼|天地|天に祈/, '제사'], [/開墾|屯田|荒れ地|荒地/, '개간'],
+    [/訓練|調練|練兵|鍛錬|武芸|教練/, '훈련'], [/徴兵|徴発|募兵|兵士を(集|募|増)|(?<![弓弩騎水海衛鋭])兵を(集|募|増)|(?<![水海])軍を(増|集)/, '징병'], [/常備軍|常備|正兵/, '상비군'],
+    [/騎兵|軍馬|牧場|馬を(買|育|飼)/, '기병'], [/弓兵|弩兵|弓/, '궁병'], [/精鋭|決死隊/, '정예'], [/親衛|護衛|近衛/, '친위'],
+    [/山城|城を(築|修|補強)|築城|城壁|防衛|守り|防備|要塞/, '산성'], [/水軍|艦隊|戦船|造船所|海軍/, '수군'], [/斥候|偵察|諜報|情報収集/, '척후'],
+    [/閲兵|観兵|恩賞|論功|褒賞/, '열병'],
+    // 법령
+    [/屯田制|軍屯/, '둔전제'], [/均田|井田|土地(分配|再分配|改革)/, '균전'], [/貨幣|度量衡|銭貨|貨幣鋳造/, '화폐'], [/商業奨励|市場設置|商人奨励/, '상업 장려'],
+    [/刑法|法典/, '율령'], [/軍役|兵役/, '군역'], [/常平|穀物備蓄|備蓄/, '상평'], [/交易奨励|海上交易/, '교역 장려'], [/食邑|貴族.*(整理|削減)/, '식읍'],
+    [/開墾奨励/, '개간 장려'], [/監察|監査|不正/, '감찰'], [/軍律|軍紀/, '군율'], [/租税|減免/, '세금'], [/仏教振興/, '불교 진흥'],
+    // 분야(자유 문장의 성격 분류)
+    [/訓練|兵|軍|武器|弓|馬|艦隊|鎧|戦術|陣法|兵法|戦/, '군'], [/農|税|財|金|穀|市場|交易|商|収穫|物資|経済|銭|富/, '농'],
+    [/使者|外交|同盟|贈り物|礼物|和親|交渉|談判/, '외교'], [/祭|仏|寺|祈|占い|神|天/, '기도'], [/学問|書|本|歴史|詩|音楽|芸術|建築|絵|文字|記録|文化/, '글'],
+    [/処刑|虐殺|拷問|殺|罰|斬首|厳罰|獄/, '엄벌'], [/酒|宴|贅沢|遊|狩|遊覧|妓/, '술'], [/許|恩|施|慈悲|救|慰|労わ|いたわ/, '은혜'], [/密|ひそか|こっそり|暗行|偵察|密書|諜/, '비밀']
+  ];
+  function ja(text) {
+    var I = SG.i18n; if (!I || I.lang !== 'ja' || typeof text !== 'string') return text;
+    var add = []; JA_HINTS.forEach(function (h) { if (h[0].test(text)) add.push(h[1]); });
+    return add.length ? text + ' ' + add.join(' ') : text;
+  }
   function nameMentioned(sb, text) {
-    var out = null; ['silla', 'goguryeo', 'tang', 'wa'].forEach(function (k) { if (text.indexOf(sb.names[k]) >= 0) out = out || k; });
+    var out = null, I = SG.i18n, isJa = I && I.lang === 'ja';
+    ['silla', 'goguryeo', 'tang', 'wa'].forEach(function (k) {
+      var nm = sb.names[k]; if (text.indexOf(nm) >= 0) { out = out || k; return; }
+      if (!isJa) return;
+      var base = String(nm).replace(/\(.*?\)/g, '').trim(), jn = I.shin(I.t(base));
+      if ((jn && text.indexOf(jn) >= 0) || (k === 'wa' && text.indexOf('日本') >= 0)) out = out || k;
+    });
     return out;
   }
   function findTarget(sb, text) {
     var list = sb.targets(), best = null;
     // 1순위: 성 이름이 그대로 나온 경우 (예: '사비성을 쳐라', '대야성')
     list.forEach(function (t) {
-      var pl = SG.placeById(t.place), keys = []; if (pl) { keys.push(pl.name.replace(/\(.*?\)/g, '').trim()); if (pl.name.indexOf('(') > 0) keys.push(pl.name.replace(/.*\((.*?)\)/, '$1')); var base = pl.name.replace(/\(.*?\)|성$/g, '').trim(); if (base.length >= 2) keys.push(base); } if (t.short) keys.push(sb.L(t.short).replace(/성$/, ''));
+      var pl = SG.placeById(t.place), keys = []; if (pl) { keys.push(pl.name.replace(/\(.*?\)/g, '').trim()); if (pl.name.indexOf('(') > 0) keys.push(pl.name.replace(/.*\((.*?)\)/, '$1')); var base = pl.name.replace(/\(.*?\)|[성城]$/g, '').trim(); if (base.length >= 2) keys.push(base); } if (t.short) keys.push(sb.L(t.short).replace(/[성城]$/, ''));
       keys.forEach(function (k) { if (k && k.length >= 2 && text.indexOf(k) >= 0 && !best) best = t; });
     });
     if (best) return best;
@@ -4139,9 +4186,9 @@ window.SG = window.SG || {};
   }
 
   SG.advisor = {
-    catsOf: function (text) { var out = []; for (var k in CATS) if (CATS[k][0].test(text)) out.push(CATS[k][1]); return out.slice(0, 3); },
+    catsOf: function (text) { text = ja(text); var out = []; for (var k in CATS) if (CATS[k][0].test(text)) out.push(CATS[k][1]); return out.slice(0, 3); },
     parse: function (text, sb) {
-      var t = text.replace(/\s+/g, ' ');
+      var t = ja(text.replace(/\s+/g, ' '));
       if (/항복|투항|나라를 ?(바치|넘기)|복속/.test(t)) return { kind: 'end', kind2: 'surrender' };
       if (/퇴위|양위|왕위를 ?(물려|넘기|내려)|선양|왕위에서 ?물러/.test(t)) return { kind: 'end', kind2: 'abdicate' };
       var cmds = sb.cmds(), byId = {}; cmds.forEach(function (c) { byId[c.id] = c; });
@@ -4164,7 +4211,7 @@ window.SG = window.SG || {};
       return { kind: 'improv', role: role };
     },
     improvise: function (text, sb, r) {
-      var scores = [];
+      text = ja(text); var scores = [];
       for (var k in CATS) { var m = text.match(new RegExp(CATS[k][0].source, 'g')); if (m) scores.push([k, m.length]); }
       scores.sort(function (a, b) { return b[1] - a[1]; });
       var cats = scores.slice(0, 2).map(function (x) { return x[0]; }); if (!cats.length) cats = ['none'];
@@ -5883,7 +5930,7 @@ window.__sgL=35;
  * T()는 반드시 파일을 읽을 때(함수 밖에서) 부른다. */
 (function () {
   var TR = SG.data.tr6 = SG.data.tr6 || { en: {}, ja: {} };
-  function T(k, e, j) { TR.en[k] = e; TR.ja[k] = j; return k; }
+  function T(k, e, j) { TR.en[k] = e; TR.ja[k] = j; var I = SG.i18n; if (I && I.dict && I.dict.en) { I.dict.en[k] = e; I.dict.ja[k] = j; } return k; } // 실행 중에 부르면 사전에도 바로 등록
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
   var P = SG.Sandbox.prototype, T_ = SG.TACT;
 
@@ -6782,7 +6829,7 @@ window.__sgL=39;
 (function () {
   var P = SG.Sandbox.prototype, CASTLE = { capital: 1, city: 1, fortress: 1, port: 1, pass: 1 };
   var TR = SG.data.tr6 = SG.data.tr6 || { en: {}, ja: {} };
-  function T(k, e, j) { TR.en[k] = e; TR.ja[k] = j; return k; }
+  function T(k, e, j) { TR.en[k] = e; TR.ja[k] = j; var I = SG.i18n; if (I && I.dict && I.dict.en) { I.dict.en[k] = e; I.dict.ja[k] = j; } return k; } // 실행 중에 부르면 사전에도 바로 등록
   function short(pl) { return pl.name.replace(/\(.*?\)/g, '').trim(); }
   var M = {
     ttl: T('침투 요격', 'Interception en route', '道中の迎撃'),
@@ -9179,7 +9226,7 @@ window.__sgL=51;
     var parts = rows.map(function (x) {
       var d = x.before - x.after, q = self.poolRatio(x.side), N = nm(self, x.side);
       if (i >= 50) return N + ' ' + L3('총병력 ', 'total troops ', '総兵力 ') + kk(x.before) + ' → <b>' + kk(x.after) + '</b>' + L3(' (평시의 ' + Math.round(q * 100) + '%)', ' (' + Math.round(q * 100) + '% of normal)', '(平時の' + Math.round(q * 100) + '%)');
-      return N + L3(d >= 1500 ? ' 병력이 크게 줄었습니다' : d > 0 ? ' 병력이 줄었습니다' : ' 병력은 거의 그대로입니다', d >= 1500 ? ' lost many troops' : d > 0 ? ' lost some troops' : ' barely lost any troops', d >= 1500 ? ' 兵力が大きく減りました' : d > 0 ? ' 兵力が減りました' : ' 兵力はほぼ変わりません');
+      return N + L3(d >= 1500 ? ' 병력이 크게 줄었습니다' : d > 0 ? ' 병력이 줄었습니다' : ' 병력은 거의 그대로입니다', d >= 1500 ? ' lost many troops' : d > 0 ? ' lost some troops' : ' barely lost any troops', d >= 1500 ? 'の兵力が大きく減りました' : d > 0 ? 'の兵力が減りました' : 'の兵力はほぼ変わりません');
     });
     var worst = rows.reduce(function (m, x) { return Math.min(m, self.poolRatio(x.side)); }, 9);
     return '<b>🪖 ' + L3('적의 병력', 'Enemy strength', '敵の兵力') + '</b> ' + parts.join(' · ') + ' <small>' + (worst < CFG.low ? L3('— 병력이 바닥나 당분간 큰 원정에 나서기 어렵습니다.', '— drained of troops, it will struggle to mount big campaigns for a while.', '— 兵力が尽きて、しばらく大きな遠征は難しいでしょう。') : L3('— 잃은 병력은 몇 해에 걸쳐 천천히 찹니다.', '— lost troops are replaced only slowly, over years.', '— 失った兵は数年かけてゆっくり補われます。')) + '</small>';
@@ -9191,8 +9238,8 @@ window.__sgL=51;
     if (!sides.length) return '';
     var txt = sides.map(function (sd) {
       var q = self.poolRatio(sd), N = nm(self, sd);
-      return i >= 50 ? N + L3(' 총병력 약 ' + kk(self.milOf(sd)) + '(평시의 ' + Math.round(q * 100) + '%)', ' total troops about ' + kk(self.milOf(sd)) + ' (' + Math.round(q * 100) + '% of normal)', ' 総兵力約' + kk(self.milOf(sd)) + '(平時の' + Math.round(q * 100) + '%)')
-        : N + L3(q < 0.6 ? ' 병력이 적은 편' : q < 0.9 ? ' 병력은 보통' : ' 병력이 넉넉한 편', q < 0.6 ? ' is thin on troops' : q < 0.9 ? ' has average strength' : ' is well manned', q < 0.6 ? ' 兵力は少なめ' : q < 0.9 ? ' 兵力は普通' : ' 兵力は豊富');
+      return i >= 50 ? N + L3(' 총병력 약 ' + kk(self.milOf(sd)) + '(평시의 ' + Math.round(q * 100) + '%)', ' total troops about ' + kk(self.milOf(sd)) + ' (' + Math.round(q * 100) + '% of normal)', 'の総兵力約' + kk(self.milOf(sd)) + '(平時の' + Math.round(q * 100) + '%)')
+        : N + L3(q < 0.6 ? ' 병력이 적은 편' : q < 0.9 ? ' 병력은 보통' : ' 병력이 넉넉한 편', q < 0.6 ? ' is thin on troops' : q < 0.9 ? ' has average strength' : ' is well manned', q < 0.6 ? 'は兵力が少なめ' : q < 0.9 ? 'は兵力が普通' : 'は兵力が豊富');
     }).join(' · ');
     return '🪖 <b>' + L3('적의 병력', 'Enemy strength', '敵の兵力') + '</b> — ' + txt + '. ' + L3('이 침공은 나라가 한 번에 낼 수 있는 군의 규모를 넘지 못하며, 크게 잃으면 한동안 큰 원정에 나서기 어렵습니다.', 'The host cannot exceed what the realm can field at once; if it takes heavy losses, the realm will struggle to mount another big campaign for a while.', 'この侵攻軍は国が一度に出せる規模を超えず、大きく損なえばしばらく大きな遠征は難しくなります。');
   };
@@ -9328,6 +9375,66 @@ window.__sgL=53;
     path.setAttribute('d', d); path.setAttribute('class', 'route s-' + side + (opts.sea ? ' sea' : '') + ' drawn'); path.setAttribute('data-id', id);
     this.gRoutes.appendChild(path); PF.stat.routeFast++;
     return path;
+  };
+
+  /* ④⑤ 모바일(좁은 화면·터치 기기) 전용 — 지도를 끌거나 확대하는 동안의 렉을 줄인다. 컴퓨터 화면은 그대로다.
+        css/game.css 맨 아래 모바일 블록과 같은 조건식을 쓴다. SG.perf.on = false 로 두면 이 JS 부분(④⑤)이 꺼진다(시험·비교용).
+     ④ 움직이는 동안(_apply 가 3프레임 연속 불릴 때: 끌기·확대·카메라 이동)만 body.mapmoving 을 달아 글자·바닷가 번짐·영토 흐림·그림자를
+        CSS 로 잠깐 끈다. 움직임이 끝나고 3프레임·0.25초가 지나면 곧바로 뗀다(프레임 수로 함께 재므로 폰이 느려 한 프레임이 길어도 깜박이지 않는다).
+     ⑤ 확대·축소 때 CSS 변수(--inv, --k)를 SVG 맨 위에서 바꾸면 750개 조각의 스타일이 전부 다시 계산된다(폰에서 한 프레임 50ms 이상).
+        대신 성 아이콘(.pl .inv)의 크기는 하나씩 직접(인라인 transform) 지정하고, 변수는 그것을 쓰는 작은 묶음(영토 이름·병력 깃발·효과·바다 이름)에만 둔다.
+        화면에 나오는 크기는 원래와 같다. map.js 의 _apply 가 이 vars 를 먼저 부르고, true 가 돌아오면 원래의 변수 지정은 건너뛴다. */
+  var MQ = window.matchMedia ? window.matchMedia('(max-width:820px),(pointer:coarse)') : null;
+  function fast() { return !!(PF.on && MQ && MQ.matches); }
+  PF.mobile = fast;
+  var mv = PF.mv = { fr: 0, last: -99, t: 0, cnt: 0, on: false, raf: 0, to: 0 };   // PF.mv: 시험·확인용으로 상태를 밖에서 볼 수 있게 둔다
+  function mvOff() {
+    if (mv.to) { clearTimeout(mv.to); mv.to = 0; }
+    mv.cnt = 0;
+    if (mv.on) { mv.on = false; document.body.classList.remove('mapmoving'); }
+  }
+  function mvTick() {   // 프레임마다 한 번: _apply 가 3프레임 넘게 없고 0.25초가 지났으면 움직임이 끝난 것
+    mv.fr++;
+    if (mv.fr - mv.last >= 3 && performance.now() - mv.t >= 250) { mv.raf = 0; mvOff(); return; }
+    mv.raf = requestAnimationFrame(mvTick);
+  }
+  function mvGuard() {   // 안전장치: 화면이 가려져 프레임이 멈춘 경우에도 0.7초 넘게 움직임이 없으면 반드시 푼다
+    mv.to = 0;
+    var rest = 700 - (performance.now() - mv.t);
+    if (rest > 40) { mv.to = setTimeout(mvGuard, rest); return; }
+    if (mv.raf) { cancelAnimationFrame(mv.raf); mv.raf = 0; }   // 멈춘 프레임 예약도 비워 둬야 다음 움직임 때 다시 시작된다
+    mvOff();
+  }
+  var _ap = M._apply;
+  if (typeof _ap === 'function') M._apply = function () {
+    var r = _ap.apply(this, arguments);
+    if (fast()) {
+      mv.t = performance.now();
+      if (mv.fr !== mv.last) { mv.cnt = (mv.fr - mv.last <= 3) ? mv.cnt + 1 : 1; mv.last = mv.fr; }
+      if (!mv.raf) mv.raf = requestAnimationFrame(mvTick);
+      if (!mv.on && mv.cnt >= 3) { mv.on = true; document.body.classList.add('mapmoving'); if (!mv.to) mv.to = setTimeout(mvGuard, 700); }
+    }
+    return r;
+  };
+  function mvGroups(m) { return [m.gTerrLabels, m.gTokens, m.gFx, m.gGeo]; }   // .inv 나 --k 를 쓰는 요소는 지도 코드에서 이 네 묶음과 성(gPlaces) 안에만 만든다
+  PF.vars = function (m, inv) {
+    if (!fast()) {
+      if (m._pfV) {   // 빠른 경로에서 나올 때: 직접 지정했던 값을 모두 지우고 원래(SVG 맨 위 변수) 방식으로 돌아간다
+        m._pfV = null;
+        var L0 = m.gPlaces.getElementsByClassName('inv'); for (var j = 0; j < L0.length; j++) L0[j].style.transform = '';
+        mvGroups(m).forEach(function (g) { g.style.removeProperty('--inv'); g.style.removeProperty('--k'); });
+      }
+      return false;
+    }
+    if (!(m.gPlaces && m.gTerrLabels && m.gTokens && m.gFx && m.gGeo)) return false;   // 아직 다 만들어지기 전이면 원래 방식
+    var s = inv.toFixed(4);
+    if (m._pfV !== s) {
+      m._pfV = s;
+      var t = 'scale(' + s + ')', k = (1 / inv).toFixed(4), L = m.gPlaces.getElementsByClassName('inv');
+      for (var i = 0; i < L.length; i++) L[i].style.transform = t;
+      mvGroups(m).forEach(function (g) { g.style.setProperty('--inv', s); g.style.setProperty('--k', k); });
+    }
+    return true;
   };
 })();
 
@@ -9744,8 +9851,8 @@ window.__sgL=56;
       n: [['만기친람', 'Hands-On Ruler', '万機親裁'], ['일만 가지 일', 'Ten Thousand Matters', '万事を捌く']],
       d: ['사건 {n}건 처리', 'Handle {n} events', '事件{n}件を処理'] },
     { id: 'free', cat: 'gov', icon: '🖋', goals: [5, 15], val: function (c) { return c.free; },
-      n: [['교지를 내리다', 'Royal Edicts', '教旨を下す'], ['붓끝의 군주', 'Sovereign of the Brush', '筆の君主']],
-      d: ['자유 교지 {n}번', 'Issue {n} free-form edicts', '自由教旨{n}回'] },
+      n: [['교지를 내리다', 'Royal Edicts', '王命を下す'], ['붓끝의 군주', 'Sovereign of the Brush', '筆の君主']],
+      d: ['자유 교지 {n}번', 'Issue {n} free-form edicts', '自由入力の王命{n}回'] },
     // ── 交 외교 ──
     { id: 'friend', cat: 'dip', icon: '🤝', goals: [85], tier: 'silver', val: function (c) { return c.f.relPk; },
       n: ['깊은 우호', 'Deep Friendship', '深い友好'], d: ['어느 나라와 관계 {n} 이상', 'Reach {n}+ relations with a state', 'ある国と関係{n}以上'] },
@@ -9873,7 +9980,7 @@ window.__sgL=56;
   F.shareText = function (rec) {
     var ids = rec.feats.map(function (id) { return IDX[id]; }).filter(Boolean).sort(function (a, b) { return b.w - a.w; }).slice(0, 4).map(F.name);
     var url = (window.SITE && SITE.URL) || 'https://kjuhoho.github.io/samgukwang/';
-    return '三國王 · ' + rec.king + ' · ' + rec.y0 + '→' + rec.y1 + ' · ' + F.sealName(rec.seal) + ' ' + rec.seal + '\n' +
+    return L3('三國王', '三國王', '三国王') + ' · ' + rec.king + ' · ' + rec.y0 + '→' + rec.y1 + ' · ' + F.sealName(rec.seal) + ' ' + rec.seal + '\n' +
       L3('치세 평가', 'Reign rating', '治世評価') + ' ' + rec.grade + ' ' + F.gradeOf(rec.score).n + ' · ' + rec.score + L3('점', ' pts', '点') + '\n' +
       '🏅 ' + L3('업적 ', 'Achievements: ', '実績 ') + rec.feats.length + (ids.length ? ' — ' + ids.join(' · ') : '') + '\n' + url;
   };
@@ -10434,11 +10541,20 @@ window.__sgL=58;
     var n = (navigator.language || 'ko').toLowerCase(); return n.indexOf('ko') === 0 ? 'ko' : n.indexOf('ja') === 0 ? 'ja' : 'en';
   };
   I.lang = I.detect();
-  I.add = function (lang, obj) { var d = I.dict[lang] = I.dict[lang] || {}; for (var k in obj) d[k] = obj[k]; };
+  I.add = function (lang, obj) {
+    var d = I.dict[lang] = I.dict[lang] || {}; for (var k in obj) d[k] = obj[k];
+    if (lang === 'ja') {   // 문장 단위로 쪼개져 들어오는 글에도 맞도록, 앞뒤 공백이 낀 키는 공백을 뗀 짝도 등록(이미 있으면 그대로 둠)
+      for (var k2 in obj) { var tk = k2.trim(), tv = obj[k2]; if (tk && tk !== k2 && typeof tv === 'string' && d[tk] == null) d[tk] = tv.trim(); }
+      FRI = null; FRC = {};
+    }
+  };
 
   /* ── 번역 조회: 정확히 일치 → 숫자 틀 일치 ── */
   var NUM = /\d[\d,]*(?:\.\d+)?/g;
-  function fill(tr, nums) { var i = 0; return tr.replace(/\{(n|\d+)\}/g, function (m, k) { var v = k === 'n' ? nums[i++] : nums[+k - 1]; return v == null ? '' : v; }); }
+  function fill(tr, nums) {
+    var i = 0, r = tr.replace(/\{(n|\d+)\}/g, function (m, k) { var v = k === 'n' ? nums[i++] : nums[+k - 1]; return v == null ? '' : v; });
+    return I.lang === 'ja' ? r.replace(/(\d+\.\d+)千/g, function (m, a) { return String(Math.round(parseFloat(a) * 1000)); }) : r;   // 일본어: 7.1千 → 7100
+  }
   I.t = function (s) {
     if (I.lang === 'ko' || typeof s !== 'string' || !KO.test(s)) return s;
     var d = I.dict[I.lang]; if (!d) return s;
@@ -10452,20 +10568,92 @@ window.__sgL=58;
       return hc ? ho.join('') : s;
     }
     var core = s.trim(); if (core !== s && core) { var c2 = I.t(core); if (c2 !== core) return s.replace(core, c2); }
+    var ja = I.lang === 'ja', best = null;   // 일본어: 한글이 가장 적게 남은 결과를 고른다(영어는 예전 그대로)
+    function take(x) { if (best == null || left(x) < left(best)) best = x; }
     var rs = I.rules[I.lang] || [];
-    for (var i = 0; i < rs.length; i++) { var m = s.match(rs[i][0]); if (m) { var o = rs[i][1](m); if (o != null) return o; } }
+    for (var i = 0; i < rs.length; i++) { var m = s.match(rs[i][0]); if (m) { var o = rs[i][1](m); if (o != null) { if (!ja || !KO.test(o)) return o; take(o); } } }   // 일본어: 규칙 결과에 한글이 남으면 다른 방법도 써 본다
     // 여러 문장이 붙은 글은 문장별로 번역
     if (s.length > 20 && /[.!?]\s/.test(s)) {
       var sn = s.split(/(?<=[.!?])\s+/);
-      if (sn.length > 1) { var sc = false, so = sn.map(function (x) { var y = I.t(x); if (y !== x) sc = true; return y; }); if (sc) return so.join(I.lang === 'ja' ? '' : ' '); }
+      if (sn.length > 1) {
+        var sc = false, so = sn.map(function (x) { var y = I.t(x); if (y !== x) sc = true; return y; });
+        if (sc) { var j1 = so.join(ja ? '' : ' '); if (!ja || !KO.test(j1)) return j1; take(j1); }
+      }
     }
     // 「A · B · C」「A — B」 처럼 이어 붙인 문장은 조각별로 번역
     var seps = [' · ', ' — ', ' / '];
     for (var j = 0; j < seps.length; j++) {
-      if (s.indexOf(seps[j]) > 0) { var parts = s.split(seps[j]), ch = false, out = parts.map(function (x) { var y = I.t(x); if (y !== x) ch = true; return y; }); if (ch) return out.join(seps[j]); }
+      if (s.indexOf(seps[j]) > 0) {
+        var parts = s.split(seps[j]), ch = false, out = parts.map(function (x) { var y = I.t(x); if (y !== x) ch = true; return y; });
+        if (ch) { var j2 = out.join(seps[j]); if (!ja || !KO.test(j2)) return j2; take(j2); }
+      }
     }
-    return s;
+    // 일본어: 앞에 기호·이모지(「⚓ 」「— 」)만 붙은 글은 기호를 떼고 나머지를 번역한다(숫자 자리 {n} 문장 사전을 쓰기 위해)
+    if (ja) {
+      var pm = s.match(/^([^0-9A-Za-z가-힣぀-ヿ一-鿿]+)([가-힣][\s\S]*)$/);
+      if (pm) { var pr = I.t(pm[2]); if (pr !== pm[2]) { if (!KO.test(pr)) return pm[1] + pr; take(pm[1] + pr); } }
+    }
+    // 일본어: 한국어와 어순이 같으므로, 사전에 있는 조각을 이어 붙여 글 전체를 만든다
+    if (ja) { var jn = joined(s); if (jn != null) return jn; }
+    return best != null ? best : s;
   };
+  function left(x) { var m = x.match(/[가-힣]/g); return m ? m.length : 0; }
+
+  /* ── 조각 잇기(일본어): 엔진은 「이름 + 조사 + 문장 조각」을 이어 붙여 글을 만든다. 한국어 조각을 긴 것부터 찾아 일본어 조각으로 바꾸고,
+     이미 일본어인 부분·숫자·기호는 그대로 둔다. 한글이 하나라도 못 바뀌면 쓰지 않는다(엉터리 번역을 막기 위해). ── */
+  I.frags = { ja: {} };
+  I.addFrag = function (lang, obj) { var f = I.frags[lang] = I.frags[lang] || {}; for (var k in obj) f[k] = obj[k]; FRI = null; FRC = {}; };
+  var FRI = null, FR = null, FRC = {};
+  function frIndex() {
+    if (FRI) return FRI;
+    FRI = {}; FR = {}; FRC = {};
+    function put(k, v, one) {
+      if (typeof v !== 'string' || !KO.test(k) || KO.test(v) || k.indexOf('{') >= 0 || v.indexOf('{') >= 0 || (!one && k.length < 2)) return;
+      if (!Object.prototype.hasOwnProperty.call(FR, k)) { var c = k.charAt(0); (FRI[c] = FRI[c] || []).push(k); }
+      FR[k] = v;
+    }
+    var d = I.dict.ja || {}, f = (I.frags && I.frags.ja) || {};
+    Object.keys(d).forEach(function (k) { put(k, d[k], false); });
+    Object.keys(f).forEach(function (k) { put(k, f[k], true); });     // 조각표(frags)는 한 글자(조사 등)도 허용
+    for (var c in FRI) FRI[c].sort(function (a, b) { return b.length - a.length; });
+    return FRI;
+  }
+  var JCH = '぀-ヿ一-鿿ｦ-ﾟ！-～、。「」『』（）';
+  var SQ = new RegExp('([' + JCH + '])[ \\t]+(?=[' + JCH + '])', 'g');
+  // 한 글자 나라 이름(당·왜·수·양)은 낱말의 일부가 아닐 때만 이름으로 읽는다:
+  //  앞(공백 건너뛴 글자)이 한글·일본어 글자·숫자·영문이 아니어야 하고, 뒤는 한글이 아니거나 조사(+그 뒤가 한글이 아님)여야 한다.
+  var NAME1 = '당왜수양', PART = /^(?:이\(가\)|은\(는\)|을\(를\)|과\(와\)|으로|과의|와의|[의은는이가을를과와도로만])/, NOPRE = /[가-힣぀-ヿ一-鿿0-9A-Za-z%]/;
+  var ISO = { '봄': '春' }, CNT = { '곳': 'か所', '명': '人', '개': '個', '척': '隻', '회': '回', '번': '回', '일': '日', '년': '年', '월': '月', '천': '千', '만': '万', '세': '歳', '배': '倍', '점': '点', '대': '代' };
+  function nameAt(s, i) {
+    var c = s.charAt(i), d = I.dict.ja || {}, v = NAME1.indexOf(c) >= 0 ? d[c] : ISO[c];
+    if (typeof v !== 'string' || KO.test(v)) return null;
+    var p = i - 1; while (p >= 0 && /\s/.test(s.charAt(p))) p--;
+    if (p >= 0 && NOPRE.test(s.charAt(p)) && !(s.charAt(p) === '년' && /\d/.test(s.charAt(p - 1)))) return null;   // 「644년 당 사신」처럼 연도 뒤의 이름은 허용
+    var j = i + 1, nx = s.charAt(j);
+    if (nx && KO.test(nx)) { var m = PART.exec(s.substr(j, 4)); if (!m) return null; nx = s.charAt(j + m[0].length); if (nx && KO.test(nx)) return null; }
+    return v;
+  }
+  function joined(s) {
+    if (Object.prototype.hasOwnProperty.call(FRC, s)) return FRC[s];
+    var idx = frIndex(), out = '', i = 0, n = s.length, ok = true;
+    while (i < n) {
+      var cand = idx[s.charAt(i)], hit = null;
+      if (cand) for (var k = 0; k < cand.length; k++) { if (s.substr(i, cand[k].length) === cand[k]) { hit = cand[k]; break; } }
+      if (hit && hit.length === 1 && i > 0 && CNT[hit] && /\d/.test(s.charAt(i - 1))) hit = null;   // 숫자 바로 뒤의 한 글자 조각은 단위로 읽는다(아래)
+      if (hit) { out += FR[hit]; i += hit.length; continue; }
+      var nv = nameAt(s, i); if (nv) { out += nv; i++; continue; }
+      if (i > 0 && CNT[s.charAt(i)] && /\d/.test(s.charAt(i - 1))) { out += CNT[s.charAt(i)]; i++; continue; }   // 「10곳」「3명」처럼 숫자 바로 뒤의 단위
+      if (KO.test(s.charAt(i))) { ok = false; break; }
+      out += s.charAt(i); i++;
+    }
+    var r = null;
+    if (ok) {
+      r = out.replace(SQ, function (m, a, off, str) { return (/[年月]/.test(a) && /\d/.test(str.charAt(off - 1))) ? m : a; }).replace(/(\d+\.\d+)千/g, function (m, a) { return String(Math.round(parseFloat(a) * 1000)); });   // 3.6千 → 3600
+      r = r.replace(/([぀-ヿ一-鿿])\.(?=\s|$)/g, '$1。').replace(/([぀-ヿ一-鿿]),(?=\s|$)/g, '$1、');   // 일본어 글자 뒤의 . , 는 。 、
+      if (r === s) r = null;
+    }
+    FRC[s] = r; return r;
+  }
   I.rules = { en: [], ja: [] };
   // 규칙: 정규식 + 템플릿($1..$9 는 그 자리의 글을 다시 번역해서 끼움)
   I.rule = function (lang, re, tpl) { I.rules[lang].push([re, function (m) { return tpl.replace(/\$(\d)/g, function (x, k) { return m[+k] == null ? '' : I.t(m[+k]); }); }]); };
@@ -10543,12 +10731,24 @@ window.__sgL=58;
     };
   }
 
+  /* ── 일본어 한자: 옛 한자(구자체)·한국식 글자를 일본에서 쓰는 글자(신자체)로 바꿔 보여 준다.
+     자료(지명·인물의 한자)는 그대로 두고 화면에 쓰는 글만 바꾼다. 두 글자씩 [옛 글자][일본 글자]. ── */
+  var PAIRS = '國国濟済德徳黃黄黑黒關関戰戦會会學学體体寶宝藏蔵萬万實実單単辭辞圖図驛駅鐵鉄樂楽澤沢邊辺齋斎廣広禮礼寫写榮栄禪禅豐豊勸勧觀観歡歓權権聲声擧挙舉挙舊旧證証譯訳據拠觸触獨独斷断兩両滿満廳庁燈灯當当盡尽發発傳伝轉転鑛鉱假仮價価佛仏拂払氣気樣様瀨瀬隱隠驅駆區区歐欧應応圍囲爲為衞衛默黙卽即旣既槪概溪渓經経徑径輕軽鷄鶏雞鶏縣県儉倹劍剣檢検險険顯顕驗験嚴厳效効恆恒號号濕湿絲糸參参慘惨蠶蚕贊賛殘残齒歯兒児舍舎壽寿收収從従澁渋獸獣縱縦肅粛處処敍叙奬奨將将燒焼稱称乘乗剩剰壤壌孃嬢條条淨浄疊畳穰穣讓譲釀醸寢寝愼慎晉晋眞真粹粋醉酔隨随髓髄數数樞枢靜静齊斉攝摂竊窃專専淺浅潛潜纖繊踐践錢銭雙双壯壮搜捜插挿爭争總総聰聡莊荘裝装騷騒增増臟臓屬属續続墮堕對対帶帯滯滞臺台瀧滝擇択擔担膽胆團団彈弾癡痴遲遅晝昼蟲虫鑄鋳徵徴聽聴敕勅鎭鎮遞逓點点黨党盜盗鬪闘鬭闘讀読屆届繩縄貳弐惱悩腦脳廢廃拜拝賣売麥麦髮髪拔抜蠻蛮祕秘濱浜甁瓶竝並變変辨弁瓣弁辯弁舖舗步歩沒没藥薬豫予餘余與与譽誉搖揺謠謡來来賴頼亂乱覽覧獵猟綠緑壘塁勵励隸隷靈霊齡齢戀恋爐炉勞労樓楼祿禄灣湾亞亜惡悪壓圧醫医壹壱飮飲營営圓円緣縁艷艶鹽塩奧奥櫻桜橫横溫温穩穏畫画壞壊懷懐繪絵擴拡殼殻覺覚嶽岳卷巻寬寛罐缶陷陥巖巌顏顔歸帰龜亀僞偽戲戯犧犠虛虚峽峡挾挟狹狭曉暁勳勲薰薫惠恵揭掲攜携繼継螢蛍藝芸擊撃缺欠圈圏獻献碎砕劑剤雜雑棧桟內内吳呉產産郞郎靑青霸覇彌弥萊莱淸清敎教尙尚錄録鍊錬戶戸淚涙歲歳歷歴曆暦硏研稻稲穗穂緖緒羣群脫脱說説悅悦稅税銳鋭閱閲鄕郷鄉郷釋釈栢柏曺曹秊年狀状每毎晚晩絕絶繫繋遙遥冰氷娛娯屛屏戾戻姸妍裵裴舘館鄰隣閒間顚顛飜翻繡繍兔兎册冊渴渇眾衆瑯琅瑤瑶巢巣';
+  var SHIN = {}, SHIN_RE, COMPAT = /[豈-﫿]/;
+  (function () { var from = ''; for (var i = 0; i < PAIRS.length; i += 2) { SHIN[PAIRS.charAt(i)] = PAIRS.charAt(i + 1); from += PAIRS.charAt(i); } SHIN_RE = new RegExp('[' + from + ']', 'g'); })();
+  I.shin = function (s) {
+    if (I.lang !== 'ja' || typeof s !== 'string') return s;
+    if (COMPAT.test(s) && s.normalize) s = s.normalize('NFC');   // 한글 입력기가 만드는 호환용 한자 → 보통 한자
+    return s.replace(SHIN_RE, function (c) { return SHIN[c]; });
+  };
+  var show = function (s) { return I.shin(KO.test(s) ? I.t(s) : s); };
+
   /* ── ② 화면 번역 ── */
-  function trText(n) { var s = n.nodeValue; if (!s || !KO.test(s)) return; var r = I.t(s); if (r !== s) n.nodeValue = r; }
+  function trText(n) { var s = n.nodeValue; if (!s) return; var r = show(s); if (r !== s) n.nodeValue = r; }
   var ATTR = ['title', 'placeholder', 'aria-label', 'alt'];
   function trEl(el) {
     if (el.nodeType !== 1) return; var tag = el.tagName; if (tag === 'SCRIPT' || tag === 'STYLE') return;
-    ATTR.forEach(function (a) { var v = el.getAttribute && el.getAttribute(a); if (v && KO.test(v)) { var r = I.t(v); if (r !== v) el.setAttribute(a, r); } });
+    ATTR.forEach(function (a) { var v = el.getAttribute && el.getAttribute(a); if (v) { var r = show(v); if (r !== v) el.setAttribute(a, r); } });
   }
   function sweep(root) {
     if (!root) return;
@@ -10569,8 +10769,8 @@ window.__sgL=58;
         else m.addedNodes.forEach(sweep);
       });
     }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTR });
-    ['alert', 'confirm', 'prompt'].forEach(function (f) { var o = window[f]; window[f] = function (m) { arguments[0] = I.t(String(m)); return o.apply(window, arguments); }; });
-    document.documentElement.lang = I.lang; document.title = I.t(document.title);
+    ['alert', 'confirm', 'prompt'].forEach(function (f) { var o = window[f]; window[f] = function (m) { arguments[0] = I.shin(I.t(String(m))); return o.apply(window, arguments); }; });
+    document.documentElement.lang = I.lang; document.title = I.shin(I.t(document.title));
   }
 
   /* ── ③ 언어 선택 ── */

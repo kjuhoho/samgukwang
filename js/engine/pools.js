@@ -142,7 +142,7 @@
     var parts = rows.map(function (x) {
       var d = x.before - x.after, q = self.poolRatio(x.side), N = nm(self, x.side);
       if (i >= 50) return N + ' ' + L3('총병력 ', 'total troops ', '総兵力 ') + kk(x.before) + ' → <b>' + kk(x.after) + '</b>' + L3(' (평시의 ' + Math.round(q * 100) + '%)', ' (' + Math.round(q * 100) + '% of normal)', '(平時の' + Math.round(q * 100) + '%)');
-      return N + L3(d >= 1500 ? ' 병력이 크게 줄었습니다' : d > 0 ? ' 병력이 줄었습니다' : ' 병력은 거의 그대로입니다', d >= 1500 ? ' lost many troops' : d > 0 ? ' lost some troops' : ' barely lost any troops', d >= 1500 ? ' 兵力が大きく減りました' : d > 0 ? ' 兵力が減りました' : ' 兵力はほぼ変わりません');
+      return N + L3(d >= 1500 ? ' 병력이 크게 줄었습니다' : d > 0 ? ' 병력이 줄었습니다' : ' 병력은 거의 그대로입니다', d >= 1500 ? ' lost many troops' : d > 0 ? ' lost some troops' : ' barely lost any troops', d >= 1500 ? 'の兵力が大きく減りました' : d > 0 ? 'の兵力が減りました' : 'の兵力はほぼ変わりません');
     });
     var worst = rows.reduce(function (m, x) { return Math.min(m, self.poolRatio(x.side)); }, 9);
     return '<b>🪖 ' + L3('적의 병력', 'Enemy strength', '敵の兵力') + '</b> ' + parts.join(' · ') + ' <small>' + (worst < CFG.low ? L3('— 병력이 바닥나 당분간 큰 원정에 나서기 어렵습니다.', '— drained of troops, it will struggle to mount big campaigns for a while.', '— 兵力が尽きて、しばらく大きな遠征は難しいでしょう。') : L3('— 잃은 병력은 몇 해에 걸쳐 천천히 찹니다.', '— lost troops are replaced only slowly, over years.', '— 失った兵は数年かけてゆっくり補われます。')) + '</small>';
@@ -154,8 +154,8 @@
     if (!sides.length) return '';
     var txt = sides.map(function (sd) {
       var q = self.poolRatio(sd), N = nm(self, sd);
-      return i >= 50 ? N + L3(' 총병력 약 ' + kk(self.milOf(sd)) + '(평시의 ' + Math.round(q * 100) + '%)', ' total troops about ' + kk(self.milOf(sd)) + ' (' + Math.round(q * 100) + '% of normal)', ' 総兵力約' + kk(self.milOf(sd)) + '(平時の' + Math.round(q * 100) + '%)')
-        : N + L3(q < 0.6 ? ' 병력이 적은 편' : q < 0.9 ? ' 병력은 보통' : ' 병력이 넉넉한 편', q < 0.6 ? ' is thin on troops' : q < 0.9 ? ' has average strength' : ' is well manned', q < 0.6 ? ' 兵力は少なめ' : q < 0.9 ? ' 兵力は普通' : ' 兵力は豊富');
+      return i >= 50 ? N + L3(' 총병력 약 ' + kk(self.milOf(sd)) + '(평시의 ' + Math.round(q * 100) + '%)', ' total troops about ' + kk(self.milOf(sd)) + ' (' + Math.round(q * 100) + '% of normal)', 'の総兵力約' + kk(self.milOf(sd)) + '(平時の' + Math.round(q * 100) + '%)')
+        : N + L3(q < 0.6 ? ' 병력이 적은 편' : q < 0.9 ? ' 병력은 보통' : ' 병력이 넉넉한 편', q < 0.6 ? ' is thin on troops' : q < 0.9 ? ' has average strength' : ' is well manned', q < 0.6 ? 'は兵力が少なめ' : q < 0.9 ? 'は兵力が普通' : 'は兵力が豊富');
     }).join(' · ');
     return '🪖 <b>' + L3('적의 병력', 'Enemy strength', '敵の兵力') + '</b> — ' + txt + '. ' + L3('이 침공은 나라가 한 번에 낼 수 있는 군의 규모를 넘지 못하며, 크게 잃으면 한동안 큰 원정에 나서기 어렵습니다.', 'The host cannot exceed what the realm can field at once; if it takes heavy losses, the realm will struggle to mount another big campaign for a while.', 'この侵攻軍は国が一度に出せる規模を超えず、大きく損なえばしばらく大きな遠征は難しくなります。');
   };

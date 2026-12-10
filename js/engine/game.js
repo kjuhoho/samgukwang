@@ -100,12 +100,15 @@ window.SG = window.SG || {}; SG.data = SG.data || {};
       box.appendChild(e);
     });
   };
+  // 병종 분류 이름(내부 코드 대신 화면에 보여 줄 말)
+  var BASE_LBL = { inf_line: ['정규 보병', 'Line infantry', '正規歩兵'], inf_levy: ['징집 보병', 'Levy infantry', '徴発歩兵'], inf_elite: ['정예 보병', 'Elite infantry', '精鋭歩兵'], guard: ['친위', 'Guard', '親衛'], garrison: ['수비대', 'Garrison', '守備隊'], archer: ['궁병', 'Archers', '弓兵'], crossbow: ['노병', 'Crossbowmen', '弩兵'], scout: ['척후', 'Scouts', '斥候'], cav_light: ['경기병', 'Light cavalry', '軽騎兵'], cav_heavy: ['중기병', 'Heavy cavalry', '重騎兵'], siege: ['공성병기', 'Siege engines', '攻城兵器'], navy_war: ['전선', 'Warships', '戦船'], navy_transport: ['수송선', 'Transports', '輸送船'] };
+  function baseLabel(b) { var t = BASE_LBL[b]; return t ? (SG.L3 ? SG.L3(t[0], t[1], t[2]) : t[0]) : String(b).replace('_', ' '); }
   Game.prototype.renderArmy = function () {
     var list = $('#army .list'), a = this.state.army; list.innerHTML = '';
     var tot = 0;
     Object.keys(a).forEach(function (id) {
       var U = unitById(id); if (!U || !a[id]) return; tot += a[id];
-      var row = h('div', 'unit', '<div class="ico">' + U.hanja.charAt(0) + '</div><div><b>' + U.name + '</b><small>' + U.hanja + ' · ' + U.base.replace('_', ' ') + '</small></div><div class="n">' + a[id].toLocaleString() + '</div>');
+      var row = h('div', 'unit', '<div class="ico">' + U.hanja.charAt(0) + '</div><div><b>' + U.name + '</b><small>' + U.hanja + ' · ' + baseLabel(U.base) + '</small></div><div class="n">' + a[id].toLocaleString() + '</div>');
       row.title = U.desc || ''; list.appendChild(row);
     });
     $('#army h3').innerHTML = '<span>군제 · 병력</span><span>' + tot.toLocaleString() + '명 ▾</span>';

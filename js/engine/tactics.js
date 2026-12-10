@@ -4,7 +4,7 @@
 (function () {
   var BASE = SG.BASE;
   var TR = SG.data.tr6 = SG.data.tr6 || { en: {}, ja: {} };
-  function T(k, e, j) { TR.en[k] = e; TR.ja[k] = j; if (SG.i18n && SG.i18n.dict) { SG.i18n.dict.en = SG.i18n.dict.en || {}; } return k; }
+  function T(k, e, j) { TR.en[k] = e; TR.ja[k] = j; var I = SG.i18n; if (I && I.dict && I.dict.en) { I.dict.en[k] = e; I.dict.ja[k] = j; } return k; } // 실행 중에 부르면 사전에도 바로 등록
   // 나라별 특기 병종(게임 추상화): 공격·방어 배율. 일반 병종보다 확실히 강하다.
   var SPEC = {
     baekje_gyebaek: { a: 1.22, d: 1.0 }, silla_hwarang: { a: 1.22, d: 0.95 }, silla_seodang: { a: 1.1, d: 1.08 }, goguryeo_gaemamusa: { a: 1.3, d: 1.2 },

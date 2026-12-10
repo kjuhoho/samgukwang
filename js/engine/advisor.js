@@ -96,15 +96,57 @@ window.SG = window.SG || {};
     none: function () { return { fx: { gold: -2 } }; }
   };
 
+  /* 일본어로 쓴 왕명(王命) 풀이: 위의 규칙들은 한국어 낱말로 되어 있어, 일본어 문장에서 같은 뜻의 낱말을 찾으면
+     그에 해당하는 한국어 낱말을 문장 뒤에 덧붙여 읽게 한다(일본어일 때만. 한국어·영어 동작에는 영향 없음). */
+  var JA_HINTS = [
+    [/降伏|投降|国を(差し出|明け渡)|服属/, '항복'], [/退位|譲位|王位を(譲|降り)|禅譲/, '퇴위'],
+    [/遷都|都を移|首都を移|王都を移/, '천도'], [/暗殺|刺客|毒殺|弑逆/, '암살'], [/離間|間者|スパイ|密偵|諜報工作|工作員/, '이간'],
+    [/婚姻|結婚|縁組|嫁|婿|王女/, '혼인'], [/法令|律令|法律|法を|制定|公布/, '법령'], [/配置|駐屯|集結|兵力を(移|集)/, '배치'],
+    [/戦争|攻撃|侵攻|征伐|出兵|遠征|攻め|攻略|占領|陥落|討伐|討て|討つ|奪/, '공격'],
+    [/沿岸襲撃|海岸襲撃|上陸|沿岸を襲/, '연안 습격'], [/城を(返|返還)|返還/, '반환'], [/朝貢|入朝|貢物|冊封/, '조공'],
+    [/和親|和解|講和|休戦|平和/, '화친'], [/同盟|連合|共同/, '동맹'],
+    [/(軍糧|穀物|食糧|兵糧|米).{0,4}(買|購入|調達|確保)/, '군량 구입'], [/灌漑|水利|用水|堤防|ため池|溜池/, '수리'],
+    [/牛耕|鋤|鉄製農具/, '우경'], [/穀倉|倉庫を(増|建)|蔵を(増|建)|官穀/, '곡창'], [/(穀物|食糧|兵糧).{0,4}(徴収|徴発|取り立て)|追加徴収/, '추가 징수'],
+    [/市場を(開|設|作)|商人を(保護|優遇)/, '시장을 열'], [/工房|手工業|職人を(集|育)|陶磁器|機織り/, '공방'], [/港|交易網|渡し場|交易路/, '항구'],
+    [/貿易|交易|商団|貿易船/, '무역'], [/援軍外交|遠い国/, '원군 외교'], [/人質/, '인질'], [/傭兵|異民族(雇|部隊)/, '용병'],
+    [/学校|太学|学問|教育|私塾|人材育成|博士/, '학교'], [/製鉄|鍛冶|鉄(生産|鉱)|武器を(改良|製作|作)/, '제철'],
+    [/宴会|宴|酒席|狩り|遊び|舞踏会/, '연회'], [/農業|農耕|種まき|農具|勧農|農事/, '농사'], [/救済|救恤|飢え|穀物を(配|施)|賑恤/, '진휼'],
+    [/戸口|人口調査|税制整備|戸籍/, '호구'], [/恩赦|大赦|囚人|赦免/, '사면'], [/粛清|反対派|貴族を(討|除|追|処罰)/, '숙청'],
+    [/懐柔|貴族.*(なだ|贈|下賜)|下賜/, '회유'], [/官制|官等|官職|官吏整備|行政/, '관제'], [/寺院|寺を|仏教|僧侶|塔を/, '사찰'],
+    [/宮殿|宮廷|王宮|東屋|宮を/, '궁궐'], [/祭祀|祭礼|天地|天に祈/, '제사'], [/開墾|屯田|荒れ地|荒地/, '개간'],
+    [/訓練|調練|練兵|鍛錬|武芸|教練/, '훈련'], [/徴兵|徴発|募兵|兵士を(集|募|増)|(?<![弓弩騎水海衛鋭])兵を(集|募|増)|(?<![水海])軍を(増|集)/, '징병'], [/常備軍|常備|正兵/, '상비군'],
+    [/騎兵|軍馬|牧場|馬を(買|育|飼)/, '기병'], [/弓兵|弩兵|弓/, '궁병'], [/精鋭|決死隊/, '정예'], [/親衛|護衛|近衛/, '친위'],
+    [/山城|城を(築|修|補強)|築城|城壁|防衛|守り|防備|要塞/, '산성'], [/水軍|艦隊|戦船|造船所|海軍/, '수군'], [/斥候|偵察|諜報|情報収集/, '척후'],
+    [/閲兵|観兵|恩賞|論功|褒賞/, '열병'],
+    // 법령
+    [/屯田制|軍屯/, '둔전제'], [/均田|井田|土地(分配|再分配|改革)/, '균전'], [/貨幣|度量衡|銭貨|貨幣鋳造/, '화폐'], [/商業奨励|市場設置|商人奨励/, '상업 장려'],
+    [/刑法|法典/, '율령'], [/軍役|兵役/, '군역'], [/常平|穀物備蓄|備蓄/, '상평'], [/交易奨励|海上交易/, '교역 장려'], [/食邑|貴族.*(整理|削減)/, '식읍'],
+    [/開墾奨励/, '개간 장려'], [/監察|監査|不正/, '감찰'], [/軍律|軍紀/, '군율'], [/租税|減免/, '세금'], [/仏教振興/, '불교 진흥'],
+    // 분야(자유 문장의 성격 분류)
+    [/訓練|兵|軍|武器|弓|馬|艦隊|鎧|戦術|陣法|兵法|戦/, '군'], [/農|税|財|金|穀|市場|交易|商|収穫|物資|経済|銭|富/, '농'],
+    [/使者|外交|同盟|贈り物|礼物|和親|交渉|談判/, '외교'], [/祭|仏|寺|祈|占い|神|天/, '기도'], [/学問|書|本|歴史|詩|音楽|芸術|建築|絵|文字|記録|文化/, '글'],
+    [/処刑|虐殺|拷問|殺|罰|斬首|厳罰|獄/, '엄벌'], [/酒|宴|贅沢|遊|狩|遊覧|妓/, '술'], [/許|恩|施|慈悲|救|慰|労わ|いたわ/, '은혜'], [/密|ひそか|こっそり|暗行|偵察|密書|諜/, '비밀']
+  ];
+  function ja(text) {
+    var I = SG.i18n; if (!I || I.lang !== 'ja' || typeof text !== 'string') return text;
+    var add = []; JA_HINTS.forEach(function (h) { if (h[0].test(text)) add.push(h[1]); });
+    return add.length ? text + ' ' + add.join(' ') : text;
+  }
   function nameMentioned(sb, text) {
-    var out = null; ['silla', 'goguryeo', 'tang', 'wa'].forEach(function (k) { if (text.indexOf(sb.names[k]) >= 0) out = out || k; });
+    var out = null, I = SG.i18n, isJa = I && I.lang === 'ja';
+    ['silla', 'goguryeo', 'tang', 'wa'].forEach(function (k) {
+      var nm = sb.names[k]; if (text.indexOf(nm) >= 0) { out = out || k; return; }
+      if (!isJa) return;
+      var base = String(nm).replace(/\(.*?\)/g, '').trim(), jn = I.shin(I.t(base));
+      if ((jn && text.indexOf(jn) >= 0) || (k === 'wa' && text.indexOf('日本') >= 0)) out = out || k;
+    });
     return out;
   }
   function findTarget(sb, text) {
     var list = sb.targets(), best = null;
     // 1순위: 성 이름이 그대로 나온 경우 (예: '사비성을 쳐라', '대야성')
     list.forEach(function (t) {
-      var pl = SG.placeById(t.place), keys = []; if (pl) { keys.push(pl.name.replace(/\(.*?\)/g, '').trim()); if (pl.name.indexOf('(') > 0) keys.push(pl.name.replace(/.*\((.*?)\)/, '$1')); var base = pl.name.replace(/\(.*?\)|성$/g, '').trim(); if (base.length >= 2) keys.push(base); } if (t.short) keys.push(sb.L(t.short).replace(/성$/, ''));
+      var pl = SG.placeById(t.place), keys = []; if (pl) { keys.push(pl.name.replace(/\(.*?\)/g, '').trim()); if (pl.name.indexOf('(') > 0) keys.push(pl.name.replace(/.*\((.*?)\)/, '$1')); var base = pl.name.replace(/\(.*?\)|[성城]$/g, '').trim(); if (base.length >= 2) keys.push(base); } if (t.short) keys.push(sb.L(t.short).replace(/[성城]$/, ''));
       keys.forEach(function (k) { if (k && k.length >= 2 && text.indexOf(k) >= 0 && !best) best = t; });
     });
     if (best) return best;
@@ -113,9 +155,9 @@ window.SG = window.SG || {};
   }
 
   SG.advisor = {
-    catsOf: function (text) { var out = []; for (var k in CATS) if (CATS[k][0].test(text)) out.push(CATS[k][1]); return out.slice(0, 3); },
+    catsOf: function (text) { text = ja(text); var out = []; for (var k in CATS) if (CATS[k][0].test(text)) out.push(CATS[k][1]); return out.slice(0, 3); },
     parse: function (text, sb) {
-      var t = text.replace(/\s+/g, ' ');
+      var t = ja(text.replace(/\s+/g, ' '));
       if (/항복|투항|나라를 ?(바치|넘기)|복속/.test(t)) return { kind: 'end', kind2: 'surrender' };
       if (/퇴위|양위|왕위를 ?(물려|넘기|내려)|선양|왕위에서 ?물러/.test(t)) return { kind: 'end', kind2: 'abdicate' };
       var cmds = sb.cmds(), byId = {}; cmds.forEach(function (c) { byId[c.id] = c; });
@@ -138,7 +180,7 @@ window.SG = window.SG || {};
       return { kind: 'improv', role: role };
     },
     improvise: function (text, sb, r) {
-      var scores = [];
+      text = ja(text); var scores = [];
       for (var k in CATS) { var m = text.match(new RegExp(CATS[k][0].source, 'g')); if (m) scores.push([k, m.length]); }
       scores.sort(function (a, b) { return b[1] - a[1]; });
       var cats = scores.slice(0, 2).map(function (x) { return x[0]; }); if (!cats.length) cats = ['none'];

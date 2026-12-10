@@ -13,11 +13,20 @@
     var n = (navigator.language || 'ko').toLowerCase(); return n.indexOf('ko') === 0 ? 'ko' : n.indexOf('ja') === 0 ? 'ja' : 'en';
   };
   I.lang = I.detect();
-  I.add = function (lang, obj) { var d = I.dict[lang] = I.dict[lang] || {}; for (var k in obj) d[k] = obj[k]; };
+  I.add = function (lang, obj) {
+    var d = I.dict[lang] = I.dict[lang] || {}; for (var k in obj) d[k] = obj[k];
+    if (lang === 'ja') {   // 문장 단위로 쪼개져 들어오는 글에도 맞도록, 앞뒤 공백이 낀 키는 공백을 뗀 짝도 등록(이미 있으면 그대로 둠)
+      for (var k2 in obj) { var tk = k2.trim(), tv = obj[k2]; if (tk && tk !== k2 && typeof tv === 'string' && d[tk] == null) d[tk] = tv.trim(); }
+      FRI = null; FRC = {};
+    }
+  };
 
   /* ── 번역 조회: 정확히 일치 → 숫자 틀 일치 ── */
   var NUM = /\d[\d,]*(?:\.\d+)?/g;
-  function fill(tr, nums) { var i = 0; return tr.replace(/\{(n|\d+)\}/g, function (m, k) { var v = k === 'n' ? nums[i++] : nums[+k - 1]; return v == null ? '' : v; }); }
+  function fill(tr, nums) {
+    var i = 0, r = tr.replace(/\{(n|\d+)\}/g, function (m, k) { var v = k === 'n' ? nums[i++] : nums[+k - 1]; return v == null ? '' : v; });
+    return I.lang === 'ja' ? r.replace(/(\d+\.\d+)千/g, function (m, a) { return String(Math.round(parseFloat(a) * 1000)); }) : r;   // 일본어: 7.1千 → 7100
+  }
   I.t = function (s) {
     if (I.lang === 'ko' || typeof s !== 'string' || !KO.test(s)) return s;
     var d = I.dict[I.lang]; if (!d) return s;
@@ -31,20 +40,92 @@
       return hc ? ho.join('') : s;
     }
     var core = s.trim(); if (core !== s && core) { var c2 = I.t(core); if (c2 !== core) return s.replace(core, c2); }
+    var ja = I.lang === 'ja', best = null;   // 일본어: 한글이 가장 적게 남은 결과를 고른다(영어는 예전 그대로)
+    function take(x) { if (best == null || left(x) < left(best)) best = x; }
     var rs = I.rules[I.lang] || [];
-    for (var i = 0; i < rs.length; i++) { var m = s.match(rs[i][0]); if (m) { var o = rs[i][1](m); if (o != null) return o; } }
+    for (var i = 0; i < rs.length; i++) { var m = s.match(rs[i][0]); if (m) { var o = rs[i][1](m); if (o != null) { if (!ja || !KO.test(o)) return o; take(o); } } }   // 일본어: 규칙 결과에 한글이 남으면 다른 방법도 써 본다
     // 여러 문장이 붙은 글은 문장별로 번역
     if (s.length > 20 && /[.!?]\s/.test(s)) {
       var sn = s.split(/(?<=[.!?])\s+/);
-      if (sn.length > 1) { var sc = false, so = sn.map(function (x) { var y = I.t(x); if (y !== x) sc = true; return y; }); if (sc) return so.join(I.lang === 'ja' ? '' : ' '); }
+      if (sn.length > 1) {
+        var sc = false, so = sn.map(function (x) { var y = I.t(x); if (y !== x) sc = true; return y; });
+        if (sc) { var j1 = so.join(ja ? '' : ' '); if (!ja || !KO.test(j1)) return j1; take(j1); }
+      }
     }
     // 「A · B · C」「A — B」 처럼 이어 붙인 문장은 조각별로 번역
     var seps = [' · ', ' — ', ' / '];
     for (var j = 0; j < seps.length; j++) {
-      if (s.indexOf(seps[j]) > 0) { var parts = s.split(seps[j]), ch = false, out = parts.map(function (x) { var y = I.t(x); if (y !== x) ch = true; return y; }); if (ch) return out.join(seps[j]); }
+      if (s.indexOf(seps[j]) > 0) {
+        var parts = s.split(seps[j]), ch = false, out = parts.map(function (x) { var y = I.t(x); if (y !== x) ch = true; return y; });
+        if (ch) { var j2 = out.join(seps[j]); if (!ja || !KO.test(j2)) return j2; take(j2); }
+      }
     }
-    return s;
+    // 일본어: 앞에 기호·이모지(「⚓ 」「— 」)만 붙은 글은 기호를 떼고 나머지를 번역한다(숫자 자리 {n} 문장 사전을 쓰기 위해)
+    if (ja) {
+      var pm = s.match(/^([^0-9A-Za-z가-힣぀-ヿ一-鿿]+)([가-힣][\s\S]*)$/);
+      if (pm) { var pr = I.t(pm[2]); if (pr !== pm[2]) { if (!KO.test(pr)) return pm[1] + pr; take(pm[1] + pr); } }
+    }
+    // 일본어: 한국어와 어순이 같으므로, 사전에 있는 조각을 이어 붙여 글 전체를 만든다
+    if (ja) { var jn = joined(s); if (jn != null) return jn; }
+    return best != null ? best : s;
   };
+  function left(x) { var m = x.match(/[가-힣]/g); return m ? m.length : 0; }
+
+  /* ── 조각 잇기(일본어): 엔진은 「이름 + 조사 + 문장 조각」을 이어 붙여 글을 만든다. 한국어 조각을 긴 것부터 찾아 일본어 조각으로 바꾸고,
+     이미 일본어인 부분·숫자·기호는 그대로 둔다. 한글이 하나라도 못 바뀌면 쓰지 않는다(엉터리 번역을 막기 위해). ── */
+  I.frags = { ja: {} };
+  I.addFrag = function (lang, obj) { var f = I.frags[lang] = I.frags[lang] || {}; for (var k in obj) f[k] = obj[k]; FRI = null; FRC = {}; };
+  var FRI = null, FR = null, FRC = {};
+  function frIndex() {
+    if (FRI) return FRI;
+    FRI = {}; FR = {}; FRC = {};
+    function put(k, v, one) {
+      if (typeof v !== 'string' || !KO.test(k) || KO.test(v) || k.indexOf('{') >= 0 || v.indexOf('{') >= 0 || (!one && k.length < 2)) return;
+      if (!Object.prototype.hasOwnProperty.call(FR, k)) { var c = k.charAt(0); (FRI[c] = FRI[c] || []).push(k); }
+      FR[k] = v;
+    }
+    var d = I.dict.ja || {}, f = (I.frags && I.frags.ja) || {};
+    Object.keys(d).forEach(function (k) { put(k, d[k], false); });
+    Object.keys(f).forEach(function (k) { put(k, f[k], true); });     // 조각표(frags)는 한 글자(조사 등)도 허용
+    for (var c in FRI) FRI[c].sort(function (a, b) { return b.length - a.length; });
+    return FRI;
+  }
+  var JCH = '぀-ヿ一-鿿ｦ-ﾟ！-～、。「」『』（）';
+  var SQ = new RegExp('([' + JCH + '])[ \\t]+(?=[' + JCH + '])', 'g');
+  // 한 글자 나라 이름(당·왜·수·양)은 낱말의 일부가 아닐 때만 이름으로 읽는다:
+  //  앞(공백 건너뛴 글자)이 한글·일본어 글자·숫자·영문이 아니어야 하고, 뒤는 한글이 아니거나 조사(+그 뒤가 한글이 아님)여야 한다.
+  var NAME1 = '당왜수양', PART = /^(?:이\(가\)|은\(는\)|을\(를\)|과\(와\)|으로|과의|와의|[의은는이가을를과와도로만])/, NOPRE = /[가-힣぀-ヿ一-鿿0-9A-Za-z%]/;
+  var ISO = { '봄': '春' }, CNT = { '곳': 'か所', '명': '人', '개': '個', '척': '隻', '회': '回', '번': '回', '일': '日', '년': '年', '월': '月', '천': '千', '만': '万', '세': '歳', '배': '倍', '점': '点', '대': '代' };
+  function nameAt(s, i) {
+    var c = s.charAt(i), d = I.dict.ja || {}, v = NAME1.indexOf(c) >= 0 ? d[c] : ISO[c];
+    if (typeof v !== 'string' || KO.test(v)) return null;
+    var p = i - 1; while (p >= 0 && /\s/.test(s.charAt(p))) p--;
+    if (p >= 0 && NOPRE.test(s.charAt(p)) && !(s.charAt(p) === '년' && /\d/.test(s.charAt(p - 1)))) return null;   // 「644년 당 사신」처럼 연도 뒤의 이름은 허용
+    var j = i + 1, nx = s.charAt(j);
+    if (nx && KO.test(nx)) { var m = PART.exec(s.substr(j, 4)); if (!m) return null; nx = s.charAt(j + m[0].length); if (nx && KO.test(nx)) return null; }
+    return v;
+  }
+  function joined(s) {
+    if (Object.prototype.hasOwnProperty.call(FRC, s)) return FRC[s];
+    var idx = frIndex(), out = '', i = 0, n = s.length, ok = true;
+    while (i < n) {
+      var cand = idx[s.charAt(i)], hit = null;
+      if (cand) for (var k = 0; k < cand.length; k++) { if (s.substr(i, cand[k].length) === cand[k]) { hit = cand[k]; break; } }
+      if (hit && hit.length === 1 && i > 0 && CNT[hit] && /\d/.test(s.charAt(i - 1))) hit = null;   // 숫자 바로 뒤의 한 글자 조각은 단위로 읽는다(아래)
+      if (hit) { out += FR[hit]; i += hit.length; continue; }
+      var nv = nameAt(s, i); if (nv) { out += nv; i++; continue; }
+      if (i > 0 && CNT[s.charAt(i)] && /\d/.test(s.charAt(i - 1))) { out += CNT[s.charAt(i)]; i++; continue; }   // 「10곳」「3명」처럼 숫자 바로 뒤의 단위
+      if (KO.test(s.charAt(i))) { ok = false; break; }
+      out += s.charAt(i); i++;
+    }
+    var r = null;
+    if (ok) {
+      r = out.replace(SQ, function (m, a, off, str) { return (/[年月]/.test(a) && /\d/.test(str.charAt(off - 1))) ? m : a; }).replace(/(\d+\.\d+)千/g, function (m, a) { return String(Math.round(parseFloat(a) * 1000)); });   // 3.6千 → 3600
+      r = r.replace(/([぀-ヿ一-鿿])\.(?=\s|$)/g, '$1。').replace(/([぀-ヿ一-鿿]),(?=\s|$)/g, '$1、');   // 일본어 글자 뒤의 . , 는 。 、
+      if (r === s) r = null;
+    }
+    FRC[s] = r; return r;
+  }
   I.rules = { en: [], ja: [] };
   // 규칙: 정규식 + 템플릿($1..$9 는 그 자리의 글을 다시 번역해서 끼움)
   I.rule = function (lang, re, tpl) { I.rules[lang].push([re, function (m) { return tpl.replace(/\$(\d)/g, function (x, k) { return m[+k] == null ? '' : I.t(m[+k]); }); }]); };
@@ -122,12 +203,24 @@
     };
   }
 
+  /* ── 일본어 한자: 옛 한자(구자체)·한국식 글자를 일본에서 쓰는 글자(신자체)로 바꿔 보여 준다.
+     자료(지명·인물의 한자)는 그대로 두고 화면에 쓰는 글만 바꾼다. 두 글자씩 [옛 글자][일본 글자]. ── */
+  var PAIRS = '國国濟済德徳黃黄黑黒關関戰戦會会學学體体寶宝藏蔵萬万實実單単辭辞圖図驛駅鐵鉄樂楽澤沢邊辺齋斎廣広禮礼寫写榮栄禪禅豐豊勸勧觀観歡歓權権聲声擧挙舉挙舊旧證証譯訳據拠觸触獨独斷断兩両滿満廳庁燈灯當当盡尽發発傳伝轉転鑛鉱假仮價価佛仏拂払氣気樣様瀨瀬隱隠驅駆區区歐欧應応圍囲爲為衞衛默黙卽即旣既槪概溪渓經経徑径輕軽鷄鶏雞鶏縣県儉倹劍剣檢検險険顯顕驗験嚴厳效効恆恒號号濕湿絲糸參参慘惨蠶蚕贊賛殘残齒歯兒児舍舎壽寿收収從従澁渋獸獣縱縦肅粛處処敍叙奬奨將将燒焼稱称乘乗剩剰壤壌孃嬢條条淨浄疊畳穰穣讓譲釀醸寢寝愼慎晉晋眞真粹粋醉酔隨随髓髄數数樞枢靜静齊斉攝摂竊窃專専淺浅潛潜纖繊踐践錢銭雙双壯壮搜捜插挿爭争總総聰聡莊荘裝装騷騒增増臟臓屬属續続墮堕對対帶帯滯滞臺台瀧滝擇択擔担膽胆團団彈弾癡痴遲遅晝昼蟲虫鑄鋳徵徴聽聴敕勅鎭鎮遞逓點点黨党盜盗鬪闘鬭闘讀読屆届繩縄貳弐惱悩腦脳廢廃拜拝賣売麥麦髮髪拔抜蠻蛮祕秘濱浜甁瓶竝並變変辨弁瓣弁辯弁舖舗步歩沒没藥薬豫予餘余與与譽誉搖揺謠謡來来賴頼亂乱覽覧獵猟綠緑壘塁勵励隸隷靈霊齡齢戀恋爐炉勞労樓楼祿禄灣湾亞亜惡悪壓圧醫医壹壱飮飲營営圓円緣縁艷艶鹽塩奧奥櫻桜橫横溫温穩穏畫画壞壊懷懐繪絵擴拡殼殻覺覚嶽岳卷巻寬寛罐缶陷陥巖巌顏顔歸帰龜亀僞偽戲戯犧犠虛虚峽峡挾挟狹狭曉暁勳勲薰薫惠恵揭掲攜携繼継螢蛍藝芸擊撃缺欠圈圏獻献碎砕劑剤雜雑棧桟內内吳呉產産郞郎靑青霸覇彌弥萊莱淸清敎教尙尚錄録鍊錬戶戸淚涙歲歳歷歴曆暦硏研稻稲穗穂緖緒羣群脫脱說説悅悦稅税銳鋭閱閲鄕郷鄉郷釋釈栢柏曺曹秊年狀状每毎晚晩絕絶繫繋遙遥冰氷娛娯屛屏戾戻姸妍裵裴舘館鄰隣閒間顚顛飜翻繡繍兔兎册冊渴渇眾衆瑯琅瑤瑶巢巣';
+  var SHIN = {}, SHIN_RE, COMPAT = /[豈-﫿]/;
+  (function () { var from = ''; for (var i = 0; i < PAIRS.length; i += 2) { SHIN[PAIRS.charAt(i)] = PAIRS.charAt(i + 1); from += PAIRS.charAt(i); } SHIN_RE = new RegExp('[' + from + ']', 'g'); })();
+  I.shin = function (s) {
+    if (I.lang !== 'ja' || typeof s !== 'string') return s;
+    if (COMPAT.test(s) && s.normalize) s = s.normalize('NFC');   // 한글 입력기가 만드는 호환용 한자 → 보통 한자
+    return s.replace(SHIN_RE, function (c) { return SHIN[c]; });
+  };
+  var show = function (s) { return I.shin(KO.test(s) ? I.t(s) : s); };
+
   /* ── ② 화면 번역 ── */
-  function trText(n) { var s = n.nodeValue; if (!s || !KO.test(s)) return; var r = I.t(s); if (r !== s) n.nodeValue = r; }
+  function trText(n) { var s = n.nodeValue; if (!s) return; var r = show(s); if (r !== s) n.nodeValue = r; }
   var ATTR = ['title', 'placeholder', 'aria-label', 'alt'];
   function trEl(el) {
     if (el.nodeType !== 1) return; var tag = el.tagName; if (tag === 'SCRIPT' || tag === 'STYLE') return;
-    ATTR.forEach(function (a) { var v = el.getAttribute && el.getAttribute(a); if (v && KO.test(v)) { var r = I.t(v); if (r !== v) el.setAttribute(a, r); } });
+    ATTR.forEach(function (a) { var v = el.getAttribute && el.getAttribute(a); if (v) { var r = show(v); if (r !== v) el.setAttribute(a, r); } });
   }
   function sweep(root) {
     if (!root) return;
@@ -148,8 +241,8 @@
         else m.addedNodes.forEach(sweep);
       });
     }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTR });
-    ['alert', 'confirm', 'prompt'].forEach(function (f) { var o = window[f]; window[f] = function (m) { arguments[0] = I.t(String(m)); return o.apply(window, arguments); }; });
-    document.documentElement.lang = I.lang; document.title = I.t(document.title);
+    ['alert', 'confirm', 'prompt'].forEach(function (f) { var o = window[f]; window[f] = function (m) { arguments[0] = I.shin(I.t(String(m))); return o.apply(window, arguments); }; });
+    document.documentElement.lang = I.lang; document.title = I.shin(I.t(document.title));
   }
 
   /* ── ③ 언어 선택 ── */
