@@ -517,4 +517,7 @@ form.free input:focus{outline:none;border-color:var(--gold)}
   body.mapmoving .sgmap text,body.mapmoving .sgmap .pl text{display:none!important}   /* 성 이름표에는 display:inline!important 규칙(.pl.act .plabel)이 있어 선택자를 더 길게 써야 이긴다 */
   body.mapmoving .sgmap .coast-glow{display:none}
   body.mapmoving .sgmap .terr-poly{filter:none}
+  /* ③ 손가락으로 끌거나 늘리는 동안은 지도를 다시 그리지 않고 그려 둔 그림 한 장을 옮기고 늘리기만 한다(perf.js ⑥이 html 에 gpumap 을 달았을 때만).
+        will-change 로 지도를 처음부터 따로 한 층으로 두고, transform 은 왼쪽 위 모서리를 기준으로 계산한다. */
+  html.gpumap .sgmap{will-change:transform;transform-origin:0 0}
 }

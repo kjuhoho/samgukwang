@@ -182,8 +182,13 @@ window.SG = window.SG || {}; SG.data = SG.data || {};
     v.w = Math.max(this.minW, Math.min(this.maxW, v.w));
     var h = v.w * asp;
     v.cx = Math.max(0, Math.min(M.W, v.cx)); v.cy = Math.max(0, Math.min(M.H, v.cy));
-    this.svg.setAttribute('viewBox', [v.cx - v.w / 2, v.cy - h / 2, v.w, h].join(' '));
-    var inv = v.w / r.width, PFm = SG.perf;
+    var PFm = SG.perf;
+    if (this._gptr && PFm && PFm.gpu && PFm.gpu(this, r, h)) return;   // 폰에서 손가락으로 끌거나 늘리는 중이면 다시 그리지 않고, 그려 둔 그림을 옮기고 늘리기만 한다(perf.js ⑥)
+    if (this._gt) { this.svg.style.transform = ''; this._gt = 0; }      // 옮겨 둔 그림이 있었다면 풀고 지금 보기대로 진짜로 다시 그린다
+    var vx = v.cx - v.w / 2, vy = v.cy - h / 2, cv = this._cv || (this._cv = {});
+    this.svg.setAttribute('viewBox', [vx, vy, v.w, h].join(' '));
+    cv.x = vx; cv.y = vy; cv.w = v.w; cv.h = h;                           // 지금 실제로 그려진 보기(옮기기 계산의 기준)
+    var inv = v.w / r.width;
     if (!(PFm && PFm.vars && PFm.vars(this, inv))) {   // 모바일이면 perf.js ⑤가 크기 지정을 맡는다(전체 재계산 방지). 아니면 원래대로 SVG 맨 위 변수로.
       this.svg.style.setProperty('--inv', inv.toFixed(4));
       this.svg.style.setProperty('--k', (1 / inv).toFixed(4));
@@ -233,14 +238,17 @@ window.SG = window.SG || {}; SG.data = SG.data || {};
       var ids = Object.keys(ptrs);
       if (ids.length === 2) {
         var a = ptrs[ids[0]], b = ptrs[ids[1]], d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
-        if (pinch) self.zoomBy(pinch / d, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2);
+        if (pinch) { self._gptr = 1; try { self.zoomBy(pinch / d, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2); } finally { self._gptr = 0; } }   // _gptr: 손가락이 하는 움직임임을 perf.js ⑥에 알린다
         pinch = d; return;
       }
       var r = self.box.getBoundingClientRect(), k = self.view.w / r.width;
       self.view.cx -= (e.clientX - last.x) * k; self.view.cy -= (e.clientY - last.y) * k;
-      last = { x: e.clientX, y: e.clientY }; self._apply(); cancelAnimationFrame(self._raf);
+      last = { x: e.clientX, y: e.clientY }; self._gptr = 1; try { self._apply(); } finally { self._gptr = 0; } cancelAnimationFrame(self._raf);
     });
-    function up(e) { delete ptrs[e.pointerId]; delete down[e.pointerId]; pinch = 0; var ids = Object.keys(ptrs); if (ids.length === 1) last = { x: ptrs[ids[0]].clientX, y: ptrs[ids[0]].clientY }; }
+    function up(e) {
+      delete ptrs[e.pointerId]; delete down[e.pointerId]; pinch = 0; var ids = Object.keys(ptrs); if (ids.length === 1) last = { x: ptrs[ids[0]].clientX, y: ptrs[ids[0]].clientY };
+      if (!ids.length && SG.perf && SG.perf.release) SG.perf.release();   // 손가락을 모두 뗐다 → 곧 진짜로 다시 그린다
+    }
     svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', up);
   };
 

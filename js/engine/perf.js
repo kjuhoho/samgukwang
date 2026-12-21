@@ -73,11 +73,14 @@
   var MQ = window.matchMedia ? window.matchMedia('(max-width:820px),(pointer:coarse)') : null;
   function fast() { return !!(PF.on && MQ && MQ.matches); }
   PF.mobile = fast;
-  var mv = PF.mv = { fr: 0, last: -99, t: 0, cnt: 0, on: false, raf: 0, to: 0 };   // PF.mv: 시험·확인용으로 상태를 밖에서 볼 수 있게 둔다
+  var mv = PF.mv = { fr: 0, last: -99, t: 0, cnt: 0, on: false, raf: 0, to: 0, map: null, busy: false };   // PF.mv: 시험·확인용으로 상태를 밖에서 볼 수 있게 둔다
+  PF.stat.gpuFrames = 0; PF.stat.gpuCommits = 0; PF.stat.gpuRedraws = 0;
   function mvOff() {
     if (mv.to) { clearTimeout(mv.to); mv.to = 0; }
     mv.cnt = 0;
     if (mv.on) { mv.on = false; document.body.classList.remove('mapmoving'); }
+    var m = mv.map;
+    if (m && m._gt) { mv.busy = true; try { m._apply(); PF.stat.gpuCommits++; } finally { mv.busy = false; } }   // 옮기기만 하던 지도를 멈춘 지금 진짜로 다시 그린다(⑥)
   }
   function mvTick() {   // 프레임마다 한 번: _apply 가 3프레임 넘게 없고 0.25초가 지났으면 움직임이 끝난 것
     mv.fr++;
@@ -94,11 +97,12 @@
   var _ap = M._apply;
   if (typeof _ap === 'function') M._apply = function () {
     var r = _ap.apply(this, arguments);
-    if (fast()) {
-      mv.t = performance.now();
+    if (fast() && !mv.busy) {
+      mv.map = this; mv.t = performance.now();
       if (mv.fr !== mv.last) { mv.cnt = (mv.fr - mv.last <= 3) ? mv.cnt + 1 : 1; mv.last = mv.fr; }
       if (!mv.raf) mv.raf = requestAnimationFrame(mvTick);
-      if (!mv.on && mv.cnt >= 3) { mv.on = true; document.body.classList.add('mapmoving'); if (!mv.to) mv.to = setTimeout(mvGuard, 700); }
+      if (this._gt) { if (!mv.to) mv.to = setTimeout(mvGuard, 700); }   // ⑥ 그림을 옮기는 중: 멈추면(mvTick) 또는 늦어도 0.7초 뒤(mvGuard) 반드시 진짜로 다시 그린다
+      else if (!mv.on && mv.cnt >= 3 && !(PF.gpuOn && this._gptr)) { mv.on = true; document.body.classList.add('mapmoving'); if (!mv.to) mv.to = setTimeout(mvGuard, 700); }   // 손가락 움직임은 ⑥이 맡으므로 글자를 숨기지 않는다
     }
     return r;
   };
@@ -121,5 +125,32 @@
       mvGroups(m).forEach(function (g) { g.style.setProperty('--inv', s); g.style.setProperty('--k', k); });
     }
     return true;
+  };
+
+  /* ⑥ 손가락으로 끌거나 두 손가락으로 늘리는 동안(map.js 가 _gptr 로 알려 준다)에는 지도를 다시 그리지 않는다.
+        지도 그림(SVG)을 통째로 한 장의 층으로 두고(css: html.gpumap .sgmap{will-change:transform}), 움직인 만큼 CSS transform(옮기기·늘리기)만 바꾼다.
+        그러면 폰은 이미 그려 둔 그림을 그래픽 칩이 옮길 뿐이라 프레임마다 지도를 다시 그리는 비용(글자·지형·번짐 다시 그리기)이 사라진다.
+        손을 떼고 0.12~0.25초 쉬면(mvTick) 보기(viewBox)를 실제 위치로 바꾸고 transform 을 풀어 한 번 선명하게 다시 그린다(mvOff).
+        그림을 옮기는 동안 한계: 빈 가장자리가 화면의 30%를 넘거나, 1.7배를 넘게 늘어나거나, 0.7배 아래로 줄어들면 그 자리에서 한 번 다시 그린 뒤 이어서 옮긴다.
+        늘리는 동안 성 아이콘·글자도 그림과 함께 늘어났다가 다시 그릴 때 원래 크기로 돌아온다(지도 앱의 확대 연출과 같다).
+        켜짐: 크롬 계열 브라우저(크롬·삼성 인터넷 등)의 폰·터치 기기. 아이폰(사파리)·파이어폭스는 시험하지 못해 꺼 둔다 — 주소 끝에 ?gpu 를 붙이면 강제로 켜고, ?nogpu 를 붙이면 끈다.
+        SG.perf.gpuSet(false) 로 끌 수 있다(시험·비교용). */
+  var UD = navigator.userAgentData, QS = (location && location.search) || '';
+  var chromium = !!(UD && UD.brands && UD.brands.some(function (b) { return /Chromium|Google Chrome/i.test(b.brand); }));
+  PF.gpuOK = /[?&]nogpu(?:[=&]|$)/.test(QS) ? false : (/[?&]gpu(?:[=&]|$)/.test(QS) ? true : chromium);
+  PF.gpuSet = function (on) { PF.gpuOn = !!(on && PF.gpuOK); document.documentElement.classList.toggle('gpumap', PF.gpuOn); };
+  PF.gpuSet(true);
+  PF.gpu = function (m, r, h) {   // map.js _apply 가 부른다. true 면 이번 프레임은 transform 만 바꿨으니 다시 그리지 말라는 뜻
+    if (!(PF.gpuOn && fast())) return false;
+    var b = m._cv, v = m.view; if (!b) return false;
+    var W = r.width, H = r.height, s1 = W / v.w, k = b.w / v.w;
+    var tx = (b.x - (v.cx - v.w / 2)) * s1, ty = (b.y - (v.cy - h / 2)) * s1;
+    if (k > 1.7 || k < .7 || tx > .3 * W || ty > .3 * H || W - tx - k * W > .3 * W || H - ty - k * H > .3 * H) { if (m._gt) PF.stat.gpuRedraws++; return false; }   // 너무 멀어졌다(늘리기 1.7배·줄이기 0.7배 넘음, 또는 빈 가장자리가 화면의 30% 넘음) → 한 번 진짜로 다시 그린다
+    m.svg.style.transform = 'translate(' + tx.toFixed(2) + 'px,' + ty.toFixed(2) + 'px) scale(' + k.toFixed(4) + ')';
+    m._gt = 1; PF.stat.gpuFrames++;
+    return true;
+  };
+  PF.release = function () {   // 손가락을 모두 뗐을 때: 0.25초를 다 기다리지 않고 약 0.12초 뒤에 다시 그리게 한다
+    if (mv.map && mv.map._gt) mv.t = Math.min(mv.t, performance.now() - 130);
   };
 })();
