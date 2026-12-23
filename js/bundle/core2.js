@@ -9484,7 +9484,7 @@ window.__sgL=54;
    방문자 집계는 GOATCOUNTER_CODE 를 채우면 켜진다 (goatcounter.com 무료 가입 후 사이트 코드). */
 (function () {
   var CFG = window.SITE = {
-    GOATCOUNTER_CODE: '',                                              // 예: 'samgukwang' → https://samgukwang.goatcounter.com
+    GOATCOUNTER_CODE: 'samgukwang',                                              // 켜짐: 통계 화면은 https://samgukwang.goatcounter.com (로그인 필요). 끄려면 '' 로 비우기
     FEEDBACK_URL: 'https://github.com/kjuhoho/samgukwang/issues/new',  // 의견·버그 제보 창구
     URL: 'https://kjuhoho.github.io/samgukwang/',                      // 결과 공유 글에 넣는 주소
     TRIAL_TURNS: 5,                                                    // 로그인 전에 해 볼 수 있는 턴 수 (아래 FIREBASE 가 채워져 있을 때만 제한이 걸립니다)
