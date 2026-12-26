@@ -126,4 +126,97 @@
   I.rule('en', /^제(\d+)합\((.+)\) — (.+)$/, 'Round $1 ($2) — $3');
   I.rule('en', /^전선 · (.+)$/, 'Front · $1');
   I.rule('en', /^⚔ 군사 회의 — (.+)$/, '⚔ War Council — $1');
+
+  /* ═══ 보강(2026-12-23): 영어 모드에서 한글이 남던 문구 — 자동 플레이 점검에서 찾은 것들 ═══ */
+  I.add('en', {
+    /* 라벨·말머리 */
+    '사건 선택도 맡기기': 'Auto-pick event choices',
+    '해를 넘길 때 생기는 사건의 선택지도 정세와 시대에 맞춰 균형 있게 골라 줍니다. 외적의 침공(전술 선택)은 직접 정합니다.': 'Event choices that come up when the year turns are also picked in a balanced way to suit the situation and era. Foreign invasions (tactics choice) are still yours to decide.',
+    '{n}천 ({n}%)': '{n}k ({n}%)',
+    '적': 'Enemy', '결전': 'Decisive Battle', '퇴': 'Retreat', '전사': 'Killed in action', '없음': 'none', '맞물림': 'the plans interlocked',
+    '고전 끝에 승리': 'Hard-fought victory', '성을 버리고 퇴각': 'Abandoned the fortress and withdrew', '성주의 배반으로': 'by the castellan’s betrayal', '성을 버리다': 'Fortress Abandoned',
+    '성을 비우고 병력과 백성을 거두어 물러났습니다. 싸우지 않았으니 군은 온전하나, 성은 적의 손에 넘어갔고 사람들의 마음이 가라앉았습니다.': 'You emptied the fortress and withdrew with the troops and the people. Having not fought, the army is intact, but the fortress fell into enemy hands and people’s spirits sank.',
+    '배치 가능 병력': 'Troops available', '천 명': 'k troops',
+    /* 나라·부대 이름 */
+    '고구려 부흥군': 'Goguryeo Restoration Army', '후연': 'Later Yan', '북연': 'Northern Yan', '남제': 'Southern Qi', '돌궐': 'Göktürk', '일본': 'Japan',
+    '노·투석': 'Crossbows & Stone-throwers', '노병': 'Crossbowmen', '정규 보병': 'Regular Infantry', '정예 장병': 'Elite Troops', '번병 기병': 'Auxiliary Cavalry', '부병 보병': 'Militia Infantry',
+    '공성병기': 'Siege Engines', '수송선단': 'Transport Fleet', '어림군·장군 호위': 'Imperial Guard & Generals’ Escort', '호족 징발병': 'Clan Levies', '병선단': 'War Fleet', '방인·수성 수비': 'Sakimori & Water-Fortress Garrison',
+    '신라 김유신': 'Silla · Kim Yusin', '왜 원군': 'Wa Reinforcements', '유인궤 수군': 'Liu Rengui’s Fleet',
+    '정예병 일부': 'some elite troops', '정예병 많음': 'many elite troops', '공성기 일부': 'some siege engines', '공성기 많음': 'many siege engines',
+    /* 지휘관 특기 설명 */
+    ': 방어전에서 지형 효과 +{n}%': ': +{n}% terrain effect in defensive battles', ': 매복·측후방 기동 때 사기 +{n}': ': morale +{n} on ambushes and flank maneuvers', ': 돌격·측후방 기동 때 사기 +{n}': ': morale +{n} on charges and flank maneuvers',
+    ': 해안·바다에서 사기 +{n}': ': morale +{n} on coasts and at sea', ': 성을 칠 때 사기 +{n}': ': morale +{n} when attacking fortresses', ': 언제나 사기 +{n}': ': morale +{n} at all times',
+    '방어전에서 지형 효과 +{n}%': '+{n}% terrain effect in defensive battles', '매복·측후방 기동 때 사기 +{n}': 'morale +{n} on ambushes and flank maneuvers', '돌격·측후방 기동 때 사기 +{n}': 'morale +{n} on charges and flank maneuvers',
+    '해안·바다에서 사기 +{n}': 'morale +{n} on coasts and at sea', '성을 칠 때 사기 +{n}': 'morale +{n} when attacking fortresses', '언제나 사기 +{n}': 'morale +{n} at all times',
+    /* 군사 회의·전투 결과 */
+    '(정예병·결사대가 부족합니다.)': '(Not enough elite troops.)', '(성곽 앞에서는 기병이 돌파할 수 없습니다.)': '(Cavalry cannot break through at the walls.)',
+    '공격측 사기·궁병 약화': 'weakens the attackers’ morale and archers', '특이사항 없음': 'nothing special',
+    '양국 관계가 {n}까지 식어 더는 외교로 달랠 수 없는 지경': 'relations between the two states have cooled to {n}, beyond what diplomacy can soothe', '우리 변경의 방비가 허술한 것': 'our border defenses are weak',
+    /* 재위의 끝 */
+    '유지 — 나라를 지킨 왕': 'Steady — The King Who Held the Realm', '정변 — 궁이 무너진 왕': 'Coup — A King Whose Palace Fell',
+    '불교를 후원해 절과 승려가 늘었습니다.': 'You patronized Buddhism, and temples and monks multiplied.', '귀족들의 원한은 끝내 풀리지 않았습니다.': 'The nobles’ grudge was never settled.',
+    '곳간은 넉넉히 채워져 있었고': 'The storehouses were full and', '곳간은 그럭저럭 유지되었으며': 'The storehouses held up well enough and', '곳간은 비어 가고 있었고': 'The storehouses were running empty and',
+    '백성은 왕을 따랐습니다.': 'the people followed their king.', '백성은 담담히 살았습니다.': 'the people lived calmly.', '백성의 마음은 이미 떠나 있었습니다.': 'the hearts of the people had already left.',
+    /* 연도·때 */
+    '{n}년 정월': 'First month, Year {n}', '{n}년 봄': 'Spring, Year {n}', '{n}년 여름': 'Summer, Year {n}', '{n}년 가을': 'Autumn, Year {n}', '{n}년 겨울': 'Winter, Year {n}',
+    /* 침공 급보 */
+    '{rival}의 대군이 국경을 넘었다는 급보입니다.': 'Urgent word: the great host of {rival} has crossed the border.', '{rival}이(가) 변경 여러 성을 한꺼번에 치고 있습니다.': '{rival} is striking several border fortresses at once.',
+    '봉수가 연이어 오르며 {rival}의 침공을 알립니다.': 'Beacon fires rise one after another, announcing the invasion by {rival}.', ' 우리가 먼저 그 성을 친 데 대한 보복입니다.': ' This is retaliation for our having attacked their fortress first.',
+    '바닷가 고을에서 급보가 왔습니다.': 'Urgent word has come from a seaside town.', '의 배 수십 척이 해안에 나타나 마을을 불태우고 있습니다.': '’s ships, dozens of them, have appeared off the coast and are burning villages.',
+    '의 선단이 곡식과 사람을 실어 가고 있습니다.': '’s fleet is carrying off grain and people.', '수군이 약할수록 자주 겪는 일입니다.': 'This happens more often the weaker your navy is.',
+    /* 나라가 무너지고 도읍을 옮길 때 */
+    '남은 성들은 주인을 잃고 이웃 나라들이 차례로 차지할 것입니다.': 'The remaining fortresses lose their master, and the neighboring nations will take them one after another.',
+    '그곳마저 잃으면 나라가 무너집니다.': 'If even that is lost, the nation will collapse.', '해마다 이곳의 조세와 장정이 보태집니다.': 'Each year this place adds its taxes and recruits.',
+    /* 의자왕 — 660년 어전회의·병력 배치 (함수가 만드는 글이라 따로 등록) */
+    '왕이 신하들에게 묻습니다. 의견은 셋으로 갈립니다.': 'The king asks his ministers. Opinions split three ways.',
+    '<b>좌평 의직</b> — "당군은 멀리 바다를 건너와 배 멀미에 지쳐 있고 아직 상륙 직후라 군기가 흐트러져 있다. <b>당군부터 먼저 쳐야</b> 한다."': '<b>Jwapyeong Uijik</b> — "The Tang army has crossed the distant sea, is worn out by seasickness, and has only just landed, so its discipline is loose. <b>We must strike the Tang army first</b>."',
+    '<b>달솔 상영 등</b> — "당군은 속전속결이 목적이라 예봉을 당할 수 없다. 신라는 여러 번 우리에게 패해 우리 군을 보면 겁을 낸다. <b>당군은 길을 막아 지치게 하고, 먼저 신라를 격파한 뒤 합치자</b>."': '<b>Dalsol Sangyeong and others</b> — "The Tang army wants a swift victory, and its vanguard cannot be withstood. Silla has been beaten by us many times and fears our army on sight. <b>Block the roads to wear the Tang army down, crush Silla first, and then combine our forces</b>."',
+    '<b>흥수</b>(조정에 불려 와 있음) — "백강(기벌포)과 탄현은 나라의 목구멍입니다. 용사를 보내 지키고, 왕께서는 사비를 여러 겹으로 굳게 하여 적의 군량과 사기가 다하기를 기다려 치십시오."': '<b>Heungsu</b> (summoned back to court) — "The Baekgang (Gibeolpo) and Tanhyeon are the throat of the nation. Send brave warriors to guard them, and let the king fortify Sabi in many layers and wait until the enemy’s provisions and morale are spent, then strike."',
+    '유배 중인 <b>좌평 흥수</b>에게 사람을 보내 의견을 묻자 답이 옵니다 — "백강(기벌포)과 탄현은 나라의 목구멍입니다. 용사를 보내 지키고, 왕께서는 사비를 여러 겹으로 굳게 하여 적의 군량과 사기가 다하기를 기다려 치십시오." 그러나 대신들은 수군거립니다 — "흥수는 오래 갇혀 임금을 원망하는 자이니 그 말을 쓸 수 없다."': 'Messengers are sent to <b>Jwapyeong Heungsu</b> in exile to ask his view, and an answer comes — "The Baekgang (Gibeolpo) and Tanhyeon are the throat of the nation. Send brave warriors to guard them, and let the king fortify Sabi in many layers and wait until the enemy’s provisions and morale are spent, then strike." But the ministers murmur — "Heungsu has been locked up long and resents the king; his words cannot be used."',
+    '<b>좌평 성충</b> — "신이 올린 대로 육로는 탄현, 바다는 기벌포를 막으면 됩니다. 적이 두 곳을 넘기 전에 서두르십시오."': '<b>Jwapyeong Seongchung</b> — "As I submitted, we need only block the land route at Tanhyeon and the sea at Gibeolpo. Hurry before the enemy gets past the two places."',
+    '"적이 들어오게 한 뒤 좁은 데서 치자" — 대신들의 안을 따른다': '“Let them come in, then strike where it is narrow” — follow the ministers’ plan',
+    '요충에 병력을 두지 않고 기다린다. (역사에선 이미 통과된 뒤였음)': 'Wait without posting troops at the chokepoints. (In history, the enemy had already passed through.)',
+    '의직의 안 — 당군이 상륙하기 전에 해안에서 선제 타격': 'Uijik’s plan — strike first on the coast before the Tang army lands',
+    '[가상] 기벌포에 병력 집중, 당군 사기 저하 이용. 신라 방면은 비게 된다.': '[Hypothetical] Concentrate troops at Gibeolpo and exploit the Tang army’s low morale. The Silla front is left empty.',
+    '상영의 안 — 탄현을 막아 신라를 먼저 꺾고 당과 맞선다': 'Sangyeong’s plan — block Tanhyeon, crush Silla first, then face Tang',
+    '[가상] 탄현에 병력 집중. 바다는 지연책에 그친다.': '[Hypothetical] Concentrate troops at Tanhyeon. The sea is covered only by delaying tactics.',
+    '흥수의 안 — 탄현과 기벌포를 함께 지키고 지구전': 'Heungsu’s plan — guard both Tanhyeon and Gibeolpo and fight a war of attrition',
+    '[가상] 두 요충과 사비 모두 신경 써야 한다.': '[Hypothetical] Both chokepoints and Sabi all need attention.', '[가상] 두 요충과 사비 모두 신경 써야 한다. (성충의 계획 지원)': '[Hypothetical] Both chokepoints and Sabi all need attention. (Supports Seongchung’s plan.)',
+    '왕명이 내려, 야전군을 어디에 배치할지 정해야 합니다. 병력은 한정되어 있습니다. 지형 보정이 큰 곳에 모으면 효율이 오르지만, 한 곳에 몰면 다른 곳이 비게 됩니다.': 'By royal order you must decide where to station the field army. Troops are limited. Massing them where the terrain bonus is large raises efficiency, but piling onto one spot leaves the others empty.',
+    '슬라이더 위에 마우스를 올리면 해당 지점으로 지도가 이동합니다. <b>탄현</b>은 좁은 길목(신라 {n}만), <b>기벌포</b>는 갯벌 상륙로(당 상륙군)입니다.': 'Hover over a slider to move the map to that point. <b>Tanhyeon</b> is a narrow pass (Silla {n}0k); <b>Gibeolpo</b> is a tidal-flat landing route (Tang landing force).',
+    '탄현 {n}천 · 기벌포 {n}천 · 수군 {n}천 · 사비 {n}천 (미배치 {n}천).': 'Tanhyeon {n}k · Gibeolpo {n}k · Navy {n}k · Sabi {n}k (unassigned {n}k).',
+    '신라군 {n}만, 당 상륙군 약 {n}만이 접근합니다. 병력이 적어도 한 곳을 확실히 막아 시간을 버는 것이 목적일 수 있습니다.': 'Silla’s {n}0k and a Tang landing force of about {n}0k are approaching. Even with few troops, the aim may be to block one place for sure and buy time.'
+  });
+  var R = function (re, tpl) { I.rule('en', re, tpl); };
+  // (큰 성) (산성) (결전) 같은 괄호 말: 안쪽이 번역될 때만 쓰고, 아니면 뒤에 오는 다른 규칙(예: (관계 {n}))에 넘긴다
+  I.rules.en.push([/^\(([^()]+)\)$/, function (m) { var x = I.t(m[1]); return x === m[1] ? null : '(' + x + ')'; }]);
+  // 나라 사이의 일을 적은 기록
+  R(/^맹약: (.+)·(.+)$/, 'Pact: $1·$2');
+  R(/^공동 출병 수락: (.+)$/, 'Joint campaign accepted: $1'); R(/^공동 출병 목표: (.+)$/, 'Joint campaign target: $1'); R(/^공동 출병: (.+) → (.+)$/, 'Joint campaign: $1 → $2');
+  R(/^원군 파견: (.+)$/, 'Reinforcements sent: $1'); R(/^원군 귀환: (.+)$/, 'Reinforcements returned: $1'); R(/^원군: (.+) (\d[\d,]*)$/, 'Reinforcements: $1 $2');
+  R(/^(.+) 기습 공세: (.+)$/, '$1 surprise offensive: $2'); R(/^(.+)의 연안 약탈$/, '$1 Coastal Raid');
+  R(/^(.+) 도읍 (.+) 함락 — (.+) 천도$/, '$1 capital $2 falls — capital moved to $3'); R(/^(.+) 함락 — (.+)\(으\)로 천도$/, '$1 falls — capital moved to $2');
+  R(/^(.+) 멸망 \(도읍 (.+) 함락\)$/, '$1 falls (capital $2 taken)'); R(/^(.+) 멸망$/, '$1 falls'); R(/^(.+) 부흥$/, '$1 restored'); R(/^(.+) 편입$/, '$1 annexed');
+  R(/^(.+)\(멸망\)$/, '$1 (fallen)'); R(/^(.+)\(부흥\)$/, '$1 (restored)'); R(/^(.+)의 도읍 (.+) 함락$/, '$1’s capital $2 falls');
+  R(/^— 도읍 (.+)이\(가\) 함락되어 (.+)의 조정이 무너졌습니다\.$/, '— The capital $1 has fallen, and the court of $2 has collapsed.');
+  R(/^— (.+)의 공격으로 도읍 (.+)이\(가\) 함락되어 (.+)의 조정이 무너졌습니다\.$/, '— Attacked by $1, the capital $2 has fallen and the court of $3 has collapsed.');
+  R(/^— (.+)은\(는\) (.+)\(으\)로 달아나 조정을 다시 세웠습니다\.$/, '— $1 fled to $2 and set up its court anew.');
+  R(/^— (.+)의 공격으로 (.+)은\(는\) (.+)\(으\)로 달아나 조정을 다시 세웠습니다\.$/, '— Attacked by $1, $2 fled to $3 and set up its court anew.');
+  R(/^국력 (\d+) → (\d+)\.$/, 'Power $1 → $2.');
+  R(/^— 항복한 수비병과 장정 (\d[\d,]*)명이 아군에 들어왔습니다\.$/, '— $1 surrendered defenders and able-bodied men have joined our army.');
+  R(/^(수|당|왜|양|가야|전연|북위|동진|말갈|거란|후연|북연|부여|탐라|돌궐) 군$/, '$1 army');
+  // 재위의 끝
+  R(/^당신의 재위 동안 (.+)은\(는\) 이웃을 압도하여 반도의 주도권을 쥐었습니다\.$/, 'During your reign, $1 overwhelmed its neighbors and took the lead on the peninsula.');
+  R(/^당신의 재위 동안 (.+)은\(는\) 군사와 살림 모두 한 단계 올라섰습니다\.$/, 'During your reign, $1 rose a full step in both military strength and livelihood.');
+  R(/^당신은 큰 흔들림 없이 (.+)을\(를\) 다음 왕에게 넘겼습니다\.$/, 'You handed $1 on to the next king without major upheaval.');
+  R(/^재위가 끝날 무렵 (.+)은\(는\) 눈에 띄게 약해져 있었습니다\.$/, 'By the end of your reign, $1 had visibly weakened.');
+  R(/^(.+)의 침공을 (\d+)번 받았고 그중 (\d+)번을 막아냈습니다\.$/, '$1 invaded you $2 times, and you repelled $3 of them.');
+  R(/^(곳간은 .+[고며]) (백성.+)$/, '$1 $2');
+  R(/^(.+)이\(가\) 패주하는 군을 수습하다 전사했습니다\. 이후 임명할 수 없습니다\.$/, '$1 fell while rallying the routed army and can no longer be appointed.');
+  // 전투 결과·군사 회의
+  R(/^적 태세가 아군 작전을 받아쳤습니다 \(×(.+)\)$/, 'the enemy’s stance countered our plan (×$1)');
+  R(/^아군 「(.+)」 대 적 「(.+)」$/, 'Ours 「$1」 vs enemy 「$2」');
+  R(/^(보병|기병|궁·노병|정예병|공성기|수군) Lv(\d+)$/, '$1 Lv$2');
+  R(/^아군 (.+) \/ 적 (.+) — 숙련 등급이 높을수록 해당 병과의 공방·특기\(궁병 첫 사격, 기병 추격, 정예 사기 유지, 공성기\)가 강해집니다\.$/, 'Ours: $1 / Enemy: $2 — The higher the mastery rank, the stronger that branch’s offense, defense and specialties (archers’ first volley, cavalry pursuit, elite morale retention, siege engines).');
+  R(/^(아군|적군)( (?:기병이|노병의|기마 궁수가) .+)$/, '$1$2');   // 역사적 상성 문장: 앞말(Our/The enemy’s)+뒷말(사전에 있는 조각)
 })();

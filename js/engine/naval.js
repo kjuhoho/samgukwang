@@ -191,7 +191,7 @@
     this.targets().forEach(function (Tg) { var pl = SG.placeById(Tg.place); if (!pl || seen[pl.id]) return; seen[pl.id] = 1; var bd = 99; mine.forEach(function (m) { var d = dist(m, pl); if (d < bd) bd = d; }); list.push({ T: Tg, pl: pl, d: bd }); });
     list.sort(function (a, b) { return a.d - b.d; });
     list.slice(0, 14).forEach(function (x) {
-      var role = self.roleOf(x.T.side), nm = (SG.sideName && SG.sideName[x.T.side]) || x.T.side;
+      var sd = x.T.side || self.sides.silla, role = self.roleOf(sd), nm = (SG.sideName && SG.sideName[sd]) || sd;
       var b = h('button', 'ch', self.L(x.T.name) + '<small>' + nm + ' · ' + self.estimate(x.T.garrison) + (x.T.oversea ? ' · ' + T('바다 건너', 'overseas', '海の向こう') : '') + '</small>');
       b.onclick = function () { var fr = +$('#pr-r', card).value / 100; wrap.remove(); self._pressSel = { place: x.pl.id, frac: fr }; self.run(c, { pressPick: true }); };
       b.onmouseenter = function () { if (g.map) g.map.focus(x.pl.lon, x.pl.lat, 900, 600); };

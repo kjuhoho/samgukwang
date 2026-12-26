@@ -29,7 +29,7 @@
 
   /* ── 최근 오류 기록(오류 제보에 함께 보낸다). 이 파일이 일찍 불러와지므로 뒤에 오는 파일의 오류도 잡힌다 ── */
   function pushErr(m) {
-    m = String(m || '').replace(/\s+/g, ' ').slice(0, 200); if (!m) return;
+    m = String(m || '').replace(/\s+/g, ' ').slice(0, 200); if (!m || /^ResizeObserver loop/.test(m)) return;   // ResizeObserver 경고는 브라우저가 흔히 내는 무해한 알림이라 제보에 섞이지 않게 거른다
     var a = B.errs; if (a.length && a[a.length - 1] === m) return; a.push(m); if (a.length > 3) a.shift();
   }
   window.addEventListener('error', function (e) { try { if (e && e.message) pushErr(e.message + (e.filename ? ' @' + String(e.filename).split('/').pop().split('?')[0] + ':' + (e.lineno || 0) : '')); } catch (x) { } });

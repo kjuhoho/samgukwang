@@ -71,6 +71,41 @@
   };
   function left(x) { var m = x.match(/[가-힣]/g); return m ? m.length : 0; }
 
+  /* ── 영어 보정: 이름만 한글로 남은 섞인 글("고구려 is well manned.", "… / 수 군 3,200 …")의 한글 낱말을 사전으로 바로잡는다.
+     엔진은 나라 이름을 한국어로 가져와 영어 문장에 끼우는 곳이 많다. 영어 낱말이 들어 있는 글에만 쓰므로 통째로 한국어인 글은 건드리지 않는다.
+     한 글자 이름(당·수·왜·양)은 이름으로 확실할 때만(「수 군」이거나 낱말 하나일 때) 바꾼다. ── */
+  var ENP = { '의': '’s', '은': '', '는': '', '이': '', '가': '', '을': '', '를': '', '과': '', '와': '', '로': '', '으로': '', '도': '', '만': '', '에': '', '에서': '', '에게': '' }, EN1 = '당수왜양';
+  function enWord(w) { var x = I.t(w); return typeof x === 'string' && x !== w && !KO.test(x) ? x : null; }
+  function repairEn(s) {
+    if (!/[A-Za-z]{3}/.test(s)) return null;
+    var ch = false;
+    var s2 = s.replace(/([가-힣]+) 군(?![가-힣])/g, function (m, w) {   // 「수 군」「당 군」 → Sui army
+      if (w.length === 1 && EN1.indexOf(w) < 0) return m;
+      var t = enWord(w); if (t == null) return m; ch = true; return t + ' army';
+    });
+    var out = s2.replace(/[가-힣]+(?:\((?:멸망|부흥)\))?/g, function (m, off) {
+      var w = m, sfx = '', q = m.indexOf('('); if (q > 0) { sfx = m.slice(q) === '(멸망)' ? ' (fallen)' : ' (restored)'; w = m.slice(0, q); }
+      var tr = null, rest = '';
+      if (w.length === 1) { if (EN1.indexOf(w) >= 0 && !/\d/.test(off > 0 ? s2.charAt(off - 1) : '') && (sfx || /^\s*(?:[A-Za-z]|[\u2212-]\d)/.test(s2.slice(off + m.length)) || (/^\s*$/.test(s2.slice(off + m.length)) && /[\u2192\u00B7\/]\s*$/.test(s2.slice(0, off))))) tr = enWord(w); }   // 「할 수 없습니다」의 「수」처럼 문법 낱말을 이름으로 오해하지 않도록, 뒤에 영어 낱말이 이어질 때만
+      else {
+        tr = enWord(w);
+        for (var p = w.length - 1; p >= 1 && tr == null; p--) {       // 이름 + 조사(「고구려의」「신라는」)
+          var post = w.slice(p); if (!Object.prototype.hasOwnProperty.call(ENP, post)) continue;
+          if (p === 1 && EN1.indexOf(w.charAt(0)) < 0) continue;
+          var t2 = enWord(w.slice(0, p)); if (t2 != null) { tr = t2; rest = ENP[post]; }
+        }
+      }
+      if (tr == null) return m; ch = true; return tr + rest + sfx;
+    });
+    return ch ? out : null;
+  }
+  var tBase = I.t;
+  I.t = function (s) {
+    var r = tBase(s);
+    if (I.lang === 'en' && typeof r === 'string' && KO.test(r)) { var x = repairEn(r); if (x != null) return x; }
+    return r;
+  };
+
   /* ── 조각 잇기(일본어): 엔진은 「이름 + 조사 + 문장 조각」을 이어 붙여 글을 만든다. 한국어 조각을 긴 것부터 찾아 일본어 조각으로 바꾸고,
      이미 일본어인 부분·숫자·기호는 그대로 둔다. 한글이 하나라도 못 바뀌면 쓰지 않는다(엉터리 번역을 막기 위해). ── */
   I.frags = { ja: {} };
