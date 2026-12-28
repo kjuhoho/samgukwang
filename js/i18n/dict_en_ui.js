@@ -162,6 +162,8 @@
     /* 침공 급보 */
     '{rival}의 대군이 국경을 넘었다는 급보입니다.': 'Urgent word: the great host of {rival} has crossed the border.', '{rival}이(가) 변경 여러 성을 한꺼번에 치고 있습니다.': '{rival} is striking several border fortresses at once.',
     '봉수가 연이어 오르며 {rival}의 침공을 알립니다.': 'Beacon fires rise one after another, announcing the invasion by {rival}.', ' 우리가 먼저 그 성을 친 데 대한 보복입니다.': ' This is retaliation for our having attacked their fortress first.',
+    '우리가 먼저 그 성을 친 데 대한 보복입니다.': 'This is retaliation for our having attacked their fortress first.',   /* 한 문자열에 이어 붙은 급보 글은 문장별로 쪼개져 앞 공백이 없다 */
+    '{n}년 · 후계 시대 — 왕조가 이어지다': 'Year {n} · Successor Era — the dynasty continues',   /* 끝장 모드 연장 기록(연대기) */
     '바닷가 고을에서 급보가 왔습니다.': 'Urgent word has come from a seaside town.', '의 배 수십 척이 해안에 나타나 마을을 불태우고 있습니다.': '’s ships, dozens of them, have appeared off the coast and are burning villages.',
     '의 선단이 곡식과 사람을 실어 가고 있습니다.': '’s fleet is carrying off grain and people.', '수군이 약할수록 자주 겪는 일입니다.': 'This happens more often the weaker your navy is.',
     /* 나라가 무너지고 도읍을 옮길 때 */
